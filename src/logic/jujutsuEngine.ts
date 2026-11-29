@@ -698,13 +698,21 @@ export function analyze_dynamic_trend_recognition(
         ? `UNDER-2 RECOVERY ENGAGED: Win-Probability Threshold Boosted to 98% (QD Mult: x${quantumDrift.recoveryReductionMultiplier})`
         : `DTR STREAK-3 DETECTED: Win-Probability Threshold Boosted to 96% (<2 Level Protection)`;
   } else if (patternType === 'MIRROR') {
-    winProbabilityThreshold = currentLevel >= 2 ? 94 : 90;
-    confidenceBoost += 3;
-    recoveryAction = `DTR MIRROR PATTERN: Win-Probability Threshold Set to ${winProbabilityThreshold}%`;
+    winProbabilityThreshold = currentLevel >= 2 ? 96 : 90;
+    under2RecoveryArmed = currentLevel >= 2;
+    confidenceBoost += currentLevel >= 2 ? 4 : 3;
+    recoveryAction =
+      currentLevel >= 2
+        ? `UNDER-2 RECOVERY ENGAGED (MIRROR): Win-Probability Threshold Boosted to 96% (QD Mult: x${quantumDrift.recoveryReductionMultiplier})`
+        : `DTR MIRROR PATTERN: Win-Probability Threshold Set to ${winProbabilityThreshold}%`;
   } else if (patternType === 'ZIGZAG') {
-    winProbabilityThreshold = currentLevel >= 2 ? 94 : 90;
-    confidenceBoost += 3;
-    recoveryAction = `DTR ZIGZAG PATTERN: Win-Probability Threshold Set to ${winProbabilityThreshold}%`;
+    winProbabilityThreshold = currentLevel >= 2 ? 96 : 90;
+    under2RecoveryArmed = currentLevel >= 2;
+    confidenceBoost += currentLevel >= 2 ? 4 : 3;
+    recoveryAction =
+      currentLevel >= 2
+        ? `UNDER-2 RECOVERY ENGAGED (ZIGZAG): Win-Probability Threshold Boosted to 96% (QD Mult: x${quantumDrift.recoveryReductionMultiplier})`
+        : `DTR ZIGZAG PATTERN: Win-Probability Threshold Set to ${winProbabilityThreshold}%`;
   } else if (currentLevel >= 2) {
     winProbabilityThreshold = 95;
     under2RecoveryArmed = true;

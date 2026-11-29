@@ -19,8 +19,11 @@ import {
   PredictionResult,
   ClusterVote,
   UserCalculationDetail,
+  DynamicTrendRecognitionResult,
 } from './logic/jujutsuEngine';
 import { BacktestSummary } from './logic/backtestEngine';
+import { PredictionDecoderOverlay } from './components/PredictionDecoderOverlay';
+import { getDeviceFingerprint } from './utils/deviceFingerprint';
 import {
   clearSession,
   checkSessionHeartbeat,
@@ -96,6 +99,8 @@ export default function App() {
   const [consensusRate, setConsensusRate] = useState<number>(95);
   const [userCalcDetail, setUserCalcDetail] = useState<UserCalculationDetail | undefined>(undefined);
   const [backtestSummary, setBacktestSummary] = useState<BacktestSummary | undefined>(undefined);
+  const [dtrAnalysis, setDtrAnalysis] = useState<DynamicTrendRecognitionResult | undefined>(undefined);
+  const [isAppDecoderOpen, setIsAppDecoderOpen] = useState<boolean>(false);
   const [previousWasLoss, setPreviousWasLoss] = useState<boolean>(false);
 
   const [currentPrediction, setCurrentPrediction] = useState<{
@@ -212,11 +217,44 @@ export default function App() {
     };
   }, []);
 
-  // Heartbeat to check key expiry and device locking
+  // ⏱️ Instant Expiry Checker (1-second tick): as soon as a key expires, immediately back out & lock hack
+  useEffect(() => {
+    if (!licenseSession) return;
+
+    const checkInstantExpiry = () => {
+      if (!licenseSession.isAdmin && licenseSession.expiresAt && Date.now() >= licenseSession.expiresAt) {
+        clearSession();
+        setLicenseSession(null);
+        setSelectedMode(null);
+        setHistory([]);
+        setKeyGateError('KEY EXPIRED: Your license validity period has ended. Access locked. Expired keys cannot be reused.');
+      }
+    };
+
+    checkInstantExpiry();
+    const expiryInterval = setInterval(checkInstantExpiry, 1000);
+    return () => clearInterval(expiryInterval);
+  }, [licenseSession]);
+
+  // 🔐 Hardware Lock & Server Session Heartbeat (every 10s)
   useEffect(() => {
     if (!licenseSession) return;
 
     const interval = setInterval(async () => {
+      // Hardware Fingerprint Verification
+      try {
+        const hw = await getDeviceFingerprint();
+        if (licenseSession.deviceId && hw.deviceId !== licenseSession.deviceId) {
+          clearSession();
+          setLicenseSession(null);
+          setSelectedMode(null);
+          setHistory([]);
+          setKeyGateError('HARDWARE MISMATCH: Device ID changed or unauthorized hardware detected. Access locked.');
+          return;
+        }
+      } catch {}
+
+      // Server-side session validation
       const check = await checkSessionHeartbeat(licenseSession);
       if (!check.active) {
         clearSession();
@@ -226,10 +264,12 @@ export default function App() {
         setKeyGateError(
           check.reason === 'KEY_EXPIRED'
             ? 'KEY EXPIRED: Your license validity period has ended. Access locked.'
-            : 'SESSION TERMINATED: Device authorization mismatch or key revoked.'
+            : check.reason === 'DEVICE_MISMATCH'
+            ? 'HARDWARE MISMATCH: Key is permanently bound to another device. Access locked.'
+            : 'SESSION TERMINATED: Key revoked or unauthorized session.'
         );
       }
-    }, 20000);
+    }, 10000);
 
     return () => clearInterval(interval);
   }, [licenseSession]);
@@ -664,6 +704,8 @@ export default function App() {
           setUserCalcDetail(nextPredObj.userCalcDetail);
           setClusterVotes(nextPredObj.clusterVotes);
           setConsensusRate(nextPredObj.consensusRate);
+          setDtrAnalysis(nextPredObj.dtrAnalysis);
+          setIsAppDecoderOpen(true);
           if (nextPredObj.backtestSummary) {
             setBacktestSummary(nextPredObj.backtestSummary);
             if (token) {
@@ -976,6 +1018,21 @@ export default function App() {
       {/* 💻 STEP 3: UNLIMITED COMMAND DESK & 4s PREDICTION DECODER */}
       {introCompleted && licenseSession && selectedMode && (
         <div className="relative z-10 w-full min-h-[100dvh] flex flex-col">
+          {/* 4-SECOND FRAMER MOTION CYBER-TERMINAL DECODING OVERLAY TRIGGERED IN APP.TSX BEFORE SIGNAL REVEAL */}
+          <PredictionDecoderOverlay
+            isOpen={isAppDecoderOpen && !celebrationResult}
+            period={currentPrediction.period}
+            gameMode={selectedMode}
+            currentLevel={stats.currentLevel}
+            isK3={isK3Game(selectedMode)}
+            datasetSize={backtestSummary?.datasetSize || drawItems.length}
+            bestUnder2Rate={backtestSummary?.bestUnder2FixRate}
+            bestUnder3Rate={backtestSummary?.bestUnder3FixRate}
+            bestUnder5Rate={backtestSummary?.bestUnder5FixRate}
+            durationMs={4000}
+            onComplete={() => setIsAppDecoderOpen(false)}
+          />
+
           <JujutsuTerminal
             stats={stats}
             currentPrediction={currentPrediction}
@@ -986,6 +1043,7 @@ export default function App() {
             consensusRate={consensusRate}
             userCalcDetail={userCalcDetail}
             backtestSummary={backtestSummary}
+            dtrAnalysis={dtrAnalysis}
             gameMode={selectedMode}
             onSwitchMode={handleSwitchMode}
             isApiLive={isApiLive}

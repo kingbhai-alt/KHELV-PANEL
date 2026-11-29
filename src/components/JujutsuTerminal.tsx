@@ -11,13 +11,14 @@ import {
 } from '../services/lotteryService';
 import { LicenseSession, formatRemainingTime } from '../services/licenseService';
 import { PatternAnalysisPanel } from './PatternAnalysisPanel';
-import { ClusterVote, UserCalculationDetail, get_big_small } from '../logic/jujutsuEngine';
+import { ClusterVote, UserCalculationDetail, get_big_small, DynamicTrendRecognitionResult } from '../logic/jujutsuEngine';
 import { BacktestSummary } from '../logic/backtestEngine';
 import { BrandLogo } from './BrandLogo';
 import { GeminiLiveInsight } from '../services/aiService';
 import { SelfLearningState } from '../logic/aiSelfLearningEngine';
 import { PredictionRevealStage } from './PredictionRevealStage';
 import { PredictionDecoderOverlay } from './PredictionDecoderOverlay';
+import { PatternMomentumWidget } from './PatternMomentumWidget';
 import { CelebrationPopup } from './CelebrationPopup';
 import { getMuted, getVoiceEnabled, toggleMute, toggleVoice, sfx } from '../utils/audio';
 
@@ -40,6 +41,7 @@ interface JujutsuTerminalProps {
   consensusRate?: number;
   userCalcDetail?: UserCalculationDetail;
   backtestSummary?: BacktestSummary;
+  dtrAnalysis?: DynamicTrendRecognitionResult;
   gameMode: WinGoMode;
   onSwitchMode: (mode: WinGoMode) => void;
   isApiLive: boolean;
@@ -67,6 +69,7 @@ export const JujutsuTerminal: React.FC<JujutsuTerminalProps> = ({
   consensusRate = 95,
   userCalcDetail,
   backtestSummary,
+  dtrAnalysis,
   gameMode,
   onSwitchMode,
   isApiLive,
@@ -715,6 +718,17 @@ export const JujutsuTerminal: React.FC<JujutsuTerminalProps> = ({
                 </div>
               </div>
 
+              {/* D3 PATTERN MOMENTUM & LIVE TREND STABILITY HEATMAP WIDGET */}
+              <PatternMomentumWidget
+                drawItems={drawItems}
+                gameMode={gameMode}
+                dtrAnalysis={dtrAnalysis}
+                backtestSummary={backtestSummary}
+                clusterVotes={clusterVotes}
+                className="mb-3.5 shadow-xl"
+                defaultExpanded={false}
+              />
+
               {/* Upgraded Glassmorphic Live Prediction History Command Card */}
               <div className="rounded-2xl bg-[#090e1d]/75 backdrop-blur-xl ring-1 ring-white/10 border border-sky-500/25 p-3.5 shadow-[0_24px_64px_rgba(0,0,0,0.65)] flex flex-col">
                 <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
@@ -956,6 +970,7 @@ export const JujutsuTerminal: React.FC<JujutsuTerminalProps> = ({
           consensusRate={consensusRate}
           userCalcDetail={userCalcDetail}
           backtestSummary={backtestSummary}
+          dtrAnalysis={dtrAnalysis}
           currentPrediction={currentPrediction}
         />
       )}

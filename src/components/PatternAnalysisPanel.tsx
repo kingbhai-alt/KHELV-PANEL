@@ -1,8 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import * as d3 from 'd3';
 import { DrawItem, WinGoMode, isK3Game } from '../services/lotteryService';
-import { ClusterVote, get_big_small, UserCalculationDetail } from '../logic/jujutsuEngine';
+import { ClusterVote, get_big_small, UserCalculationDetail, DynamicTrendRecognitionResult } from '../logic/jujutsuEngine';
 import { BacktestSummary } from '../logic/backtestEngine';
+import { PatternMomentumWidget } from './PatternMomentumWidget';
 
 interface PatternAnalysisPanelProps {
   gameMode: WinGoMode;
@@ -11,6 +12,7 @@ interface PatternAnalysisPanelProps {
   consensusRate?: number;
   userCalcDetail?: UserCalculationDetail;
   backtestSummary?: BacktestSummary;
+  dtrAnalysis?: DynamicTrendRecognitionResult;
   currentPrediction?: {
     period: string;
     prediction: 'BIG' | 'SMALL' | '---';
@@ -25,6 +27,7 @@ export const PatternAnalysisPanel: React.FC<PatternAnalysisPanelProps> = ({
   consensusRate = 95,
   userCalcDetail,
   backtestSummary,
+  dtrAnalysis,
   currentPrediction,
 }) => {
   const heatmapRef = useRef<SVGSVGElement | null>(null);
@@ -283,6 +286,17 @@ export const PatternAnalysisPanel: React.FC<PatternAnalysisPanelProps> = ({
           </div>
         </div>
       </div>
+
+      {/* D3-BASED PATTERN MOMENTUM & CLUSTER STABILITY HEATMAP WIDGET */}
+      <PatternMomentumWidget
+        drawItems={drawItems}
+        gameMode={gameMode}
+        dtrAnalysis={dtrAnalysis}
+        backtestSummary={backtestSummary}
+        clusterVotes={clusterVotes}
+        className="w-full shadow-2xl"
+        defaultExpanded={true}
+      />
 
       {/* Responsive 2-Column Analytical Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">

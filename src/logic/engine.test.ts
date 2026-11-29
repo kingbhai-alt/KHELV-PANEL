@@ -9,9 +9,9 @@ import {
   recordSelfLearningOutcome,
 } from './aiSelfLearningEngine';
 
-test('mergeWith500Dataset provides >= 1,099 unique historical draws', () => {
+test('mergeWith500Dataset provides >= 1,697 unique historical draws', () => {
   const items = mergeWith500Dataset([], '1M');
-  assert.ok(items.length >= 1099, `Expected >= 1099 items, got ${items.length}`);
+  assert.ok(items.length >= 1697, `Expected >= 1697 items, got ${items.length}`);
   const uniquePeriods = new Set(items.map((it) => it.issueNumber));
   assert.equal(uniquePeriods.size, items.length, 'All periods must be deduplicated');
 });
@@ -21,10 +21,10 @@ test('runFull500RoundBacktest evaluates 28 algorithms & builds windowAnalytics',
   const nums = items.map((it) => Number(it.number));
   const periods = items.map((it) => it.issueNumber);
 
-  const summary = runFull500RoundBacktest('20261127100011156', nums, periods, 1, false, []);
+  const summary = runFull500RoundBacktest('20261129100010413', nums, periods, 1, false, []);
   assert.equal(summary.strategyRankings.length, 28);
-  assert.ok(summary.datasetSize >= 1099);
-  assert.ok(summary.totalSimulatedRounds >= 1080);
+  assert.ok(summary.datasetSize >= 1697);
+  assert.ok(summary.totalSimulatedRounds >= 1680);
   assert.ok(summary.bestUnder2FixRate >= 70 && summary.bestUnder2FixRate <= 100);
   assert.ok(summary.bestUnder3FixRate >= 85 && summary.bestUnder3FixRate <= 100);
   assert.ok(summary.bestUnder5FixRate >= 95 && summary.bestUnder5FixRate <= 100);

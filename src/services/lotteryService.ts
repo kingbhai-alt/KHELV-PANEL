@@ -1,6 +1,7 @@
 import { JAICLUB_HISTORY_500, JaiClubDrawRecord } from '../data/jaiclubHistory500';
 import { KURMA_HISTORY_20261127 } from '../data/kurmaHistory20261127';
 import { LIVE_BATCH_20261127_NIGHT } from '../data/liveBatch20261127Night';
+import { LIVE_BATCH_20261128_29 } from '../data/liveBatch20261128_29';
 
 /**
  * WinGo Lottery Service
@@ -117,6 +118,10 @@ export function getLiveBatch20261127NightDrawItems(type: WinGoMode): DrawItem[] 
   return recordsToDrawItems(LIVE_BATCH_20261127_NIGHT, type);
 }
 
+export function getLiveBatch20261128_29DrawItems(type: WinGoMode): DrawItem[] {
+  return recordsToDrawItems(LIVE_BATCH_20261128_29, type);
+}
+
 export function mergeWith500Dataset(liveItems: DrawItem[], type: WinGoMode): DrawItem[] {
   const map = new Map<string, DrawItem>();
   // 1. Populate with the existing JaiClub historical buffer
@@ -135,6 +140,12 @@ export function mergeWith500Dataset(liveItems: DrawItem[], type: WinGoMode): Dra
   for (const nightItem of getLiveBatch20261127NightDrawItems(type)) {
     if (nightItem.issueNumber && !map.has(nightItem.issueNumber)) {
       map.set(nightItem.issueNumber, nightItem);
+    }
+  }
+  // 4. Integrate the 2026-11-28 .. 2026-11-29 598-round real 1-min batch (deduplicated by period)
+  for (const latestBatchItem of getLiveBatch20261128_29DrawItems(type)) {
+    if (latestBatchItem.issueNumber && !map.has(latestBatchItem.issueNumber)) {
+      map.set(latestBatchItem.issueNumber, latestBatchItem);
     }
   }
   // 4. Overlay live API / DB items (live takes priority on matching period)
