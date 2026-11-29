@@ -1,24 +1,23 @@
 /**
- * JUJUTSU CYBER SECURITY - HARDWARE DEVICE FINGERPRINTING
- * Generates a deterministic, persistent hardware/browser fingerprint
- * to strictly enforce 1-Key = 1-Device locking policy.
+ * KHELV GAME PENEL - HARDWARE DEVICE FINGERPRINTING & ANTI-CLONE ATTESTATION
+ * Generates a deterministic hardware/browser fingerprint + hardware signature
+ * to strictly enforce 1-Key = 1-Hardware-Device locking.
  */
 
-// Simple fast SHA-256 implementation using Web Crypto API or fallback
 async function sha256Hex(str: string): Promise<string> {
   if (typeof window !== 'undefined' && window.crypto && window.crypto.subtle) {
     try {
       const msgUint8 = new TextEncoder().encode(str);
       const hashBuffer = await window.crypto.subtle.digest('SHA-256', msgUint8);
       const hashArray = Array.from(new Uint8Array(hashBuffer));
-      return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+      return hashArray.map((b) => b.toString(16).padStart(2, '0')).join('');
     } catch {
       // Fallback below
     }
   }
 
-  // Fallback simple 32-bit hash
-  let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
+  let h1 = 0xdeadbeef;
+  let h2 = 0x41c6ce57;
   for (let i = 0; i < str.length; i++) {
     const ch = str.charCodeAt(i);
     h1 = Math.imul(h1 ^ ch, 2654435761);
@@ -29,27 +28,144 @@ async function sha256Hex(str: string): Promise<string> {
   return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(16).padStart(16, '0');
 }
 
-/**
- * Generates or retrieves a persistent Device Unique GUID stored on device
- */
-function getPersistentDeviceUUID(): string {
+function getCanvasHardwareHash(): string {
+  try {
+    const canvas = document.createElement('canvas');
+    canvas.width = 240;
+    canvas.height = 60;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return 'NO_CANVAS_2D';
+    ctx.textBaseline = 'top';
+    ctx.font = '14px "Outfit", Arial, sans-serif';
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(0, 0, 240, 60);
+    ctx.fillStyle = '#38bdf8';
+    ctx.fillText('KHELV-HW-LOCK-2026', 6, 8);
+    ctx.fillStyle = 'rgba(16,185,129,0.75)';
+    ctx.beginPath();
+    ctx.arc(190, 30, 18, 0, Math.PI * 2);
+    ctx.fill();
+    return canvas.toDataURL().slice(-64);
+  } catch {
+    return 'CANVAS_ERR';
+  }
+}
+
+async function readIdbAnchor(): Promise<string | null> {
+  if (typeof window === 'undefined' || !window.indexedDB) return null;
+  return new Promise((resolve) => {
+    try {
+      const req = window.indexedDB.open('khelv_hw_vault_v1', 1);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains('anchors')) {
+          db.createObjectStore('anchors');
+        }
+      };
+      req.onsuccess = () => {
+        try {
+          const db = req.result;
+          const tx = db.transaction('anchors', 'readonly');
+          const store = tx.objectStore('anchors');
+          const getReq = store.get('hw_uuid');
+          getReq.onsuccess = () => {
+            db.close();
+            resolve(typeof getReq.result === 'string' ? getReq.result : null);
+          };
+          getReq.onerror = () => {
+            db.close();
+            resolve(null);
+          };
+        } catch {
+          resolve(null);
+        }
+      };
+      req.onerror = () => resolve(null);
+    } catch {
+      resolve(null);
+    }
+  });
+}
+
+async function writeIdbAnchor(val: string): Promise<void> {
+  if (typeof window === 'undefined' || !window.indexedDB) return;
+  return new Promise((resolve) => {
+    try {
+      const req = window.indexedDB.open('khelv_hw_vault_v1', 1);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains('anchors')) {
+          db.createObjectStore('anchors');
+        }
+      };
+      req.onsuccess = () => {
+        try {
+          const db = req.result;
+          const tx = db.transaction('anchors', 'readwrite');
+          tx.objectStore('anchors').put(val, 'hw_uuid');
+          tx.oncomplete = () => {
+            db.close();
+            resolve();
+          };
+          tx.onerror = () => {
+            db.close();
+            resolve();
+          };
+        } catch {
+          resolve();
+        }
+      };
+      req.onerror = () => resolve();
+    } catch {
+      resolve();
+    }
+  });
+}
+
+async function getPersistentHardwareAnchor(pureHwDigest: string): Promise<string> {
   if (typeof window === 'undefined') return 'SERVER-DEVICE-NODE';
   const STORAGE_KEY = 'jujutsu_hw_persistent_uuid';
-  let stored = localStorage.getItem(STORAGE_KEY);
-  if (!stored) {
-    stored = 'JJS-' + Math.random().toString(36).substring(2, 10).toUpperCase() + '-' + Date.now().toString(36).toUpperCase();
-    localStorage.setItem(STORAGE_KEY, stored);
+  let stored = '';
+  try {
+    stored = localStorage.getItem(STORAGE_KEY) || '';
+  } catch {
+    stored = '';
   }
+
+  if (!stored) {
+    const fromIdb = await readIdbAnchor();
+    if (fromIdb) {
+      stored = fromIdb;
+      try {
+        localStorage.setItem(STORAGE_KEY, stored);
+      } catch {}
+    }
+  }
+
+  if (!stored) {
+    // Deterministic hardware-derived anchor so clearing storage on the same physical device yields the exact same ID!
+    stored = `KLP-HW-${pureHwDigest.slice(0, 12).toUpperCase()}`;
+    try {
+      localStorage.setItem(STORAGE_KEY, stored);
+    } catch {}
+    await writeIdbAnchor(stored);
+  } else {
+    // Sync to IndexedDB vault for resilience
+    writeIdbAnchor(stored).catch(() => {});
+  }
+
   return stored;
 }
 
 /**
  * Collects hardware signals:
- * Screen, Color Depth, Hardware Concurrency, Memory, WebGL Vendor, Platform, Language, Persistent UUID
+ * Canvas 2D rasterization, WebGL vendor/renderer, Screen, Color Depth, Pixel Ratio,
+ * CPU Concurrency, Device Memory, Touch Points, Platform, Language, Timezone.
  */
 export async function getDeviceFingerprint(): Promise<{
   deviceId: string;
   shortId: string;
+  hardwareSig: string;
   deviceLabel: string;
   platform: string;
   browser: string;
@@ -58,6 +174,7 @@ export async function getDeviceFingerprint(): Promise<{
     return {
       deviceId: 'DEV-NODE-SERVER-HOST',
       shortId: 'DEV-SRV',
+      hardwareSig: 'HWSIG-SERVER-HOST',
       deviceLabel: 'Host Server',
       platform: 'Linux',
       browser: 'Node.js',
@@ -67,8 +184,8 @@ export async function getDeviceFingerprint(): Promise<{
   const nav = window.navigator;
   const scr = window.screen;
 
-  // WebGL renderer info for GPU fingerprint
   let glRenderer = 'STANDARD_GPU';
+  let glVendor = 'STANDARD_VENDOR';
   try {
     const canvas = document.createElement('canvas');
     const gl = canvas.getContext('webgl') || canvas.getContext('experimental-webgl');
@@ -76,15 +193,34 @@ export async function getDeviceFingerprint(): Promise<{
       const debugInfo = (gl as any).getExtension('WEBGL_debug_renderer_info');
       if (debugInfo) {
         glRenderer = (gl as any).getParameter(debugInfo.UNMASKED_RENDERER_WEBGL) || 'WEBGL';
+        glVendor = (gl as any).getParameter(debugInfo.UNMASKED_VENDOR_WEBGL) || 'VENDOR';
       }
     }
   } catch {
     // Ignore canvas errors
   }
 
-  const persistentId = getPersistentDeviceUUID();
+  const canvasHash = getCanvasHardwareHash();
 
-  // Combine parameters
+  // Pure hardware signature (cannot be cloned just by copying localStorage to another device)
+  const pureHwRaw = [
+    nav.platform || '',
+    nav.language || '',
+    `${scr.width}x${scr.height}x${scr.colorDepth}x${window.devicePixelRatio || 1}`,
+    nav.hardwareConcurrency || 4,
+    (nav as any).deviceMemory || 8,
+    nav.maxTouchPoints || 0,
+    glVendor,
+    glRenderer,
+    canvasHash,
+    Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
+  ].join('||');
+
+  const pureHwHash = await sha256Hex(pureHwRaw);
+  const hardwareSig = `HWSIG-${pureHwHash.slice(0, 24).toUpperCase()}`;
+
+  const persistentId = await getPersistentHardwareAnchor(pureHwHash);
+
   const hardwareRaw = [
     persistentId,
     nav.userAgent || '',
@@ -94,7 +230,7 @@ export async function getDeviceFingerprint(): Promise<{
     nav.hardwareConcurrency || 4,
     (nav as any).deviceMemory || 8,
     glRenderer,
-    Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
+    Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
   ].join('||');
 
   const fullHash = await sha256Hex(hardwareRaw);
@@ -106,7 +242,6 @@ export async function getDeviceFingerprint(): Promise<{
   const deviceId = `DEV-${part1}-${part2}-${part3}-${part4}`;
   const shortId = `DEV-${part1}-${part2}`;
 
-  // Human friendly label
   const isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(nav.userAgent);
   const platform = /iPhone|iPad/i.test(nav.userAgent)
     ? 'Apple iOS'
@@ -133,6 +268,7 @@ export async function getDeviceFingerprint(): Promise<{
   return {
     deviceId,
     shortId,
+    hardwareSig,
     deviceLabel,
     platform,
     browser,
