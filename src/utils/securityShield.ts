@@ -28,15 +28,17 @@ export function initRuntimeSecurityShield(): () => void {
 
   // 2. Block DevTools, Inspect, View Source, and Save Page Shortcuts
   const handleKeyDown = (e: KeyboardEvent) => {
-    const key = e.key.toUpperCase();
-    const ctrlOrMeta = e.ctrlKey || e.metaKey;
+    const rawKey = typeof e.key === 'string' ? e.key : '';
+    const key = rawKey.toUpperCase();
+    const ctrlOrMeta = Boolean(e.ctrlKey || e.metaKey);
 
     // Block F12 (Standard DevTools)
-    if (e.key === 'F12') {
+    if (key === 'F12' || e.code === 'F12') {
       e.preventDefault();
       e.stopPropagation();
       return;
     }
+    if (!key) return;
 
     // Block Ctrl+Shift+I / J / C / K / E (DevTools / Console / Inspector / Network)
     if (ctrlOrMeta && e.shiftKey && (key === 'I' || key === 'J' || key === 'C' || key === 'K' || key === 'E')) {
@@ -72,19 +74,12 @@ export function initRuntimeSecurityShield(): () => void {
   // Neutralizes console logging of internal prediction models & server responses in production
   try {
     const noop = () => {};
-    const originalConsole = {
-      log: console.log,
-      warn: console.warn,
-      error: console.error,
-    };
-
-    if (process.env.NODE_ENV === 'production' || !window.location.search.includes('debug=1')) {
+    if (import.meta.env?.PROD && !window.location.search.includes('debug=1')) {
       console.log = noop;
       console.info = noop;
       console.debug = noop;
       console.table = noop;
       console.dir = noop;
-      // Allow minimal error logging without revealing proprietary weights
       console.warn = (...args: any[]) => {
         if (typeof args[0] === 'string' && args[0].includes('KHELV_SHIELD')) return;
         noop();
@@ -94,21 +89,19 @@ export function initRuntimeSecurityShield(): () => void {
     // Ignore console override restriction
   }
 
-  // 5. Anti-Debugger Interceptor Loop
-  // If an attacker attaches an unauthorized browser debugger, this loop creates
+  // 5. Anti-Debugger Interceptor Loop (Production only)
+  // If an attacker attaches an unauthorized browser debugger in production, this loop creates
   // execution halts to deter reverse engineering of proprietary algorithms.
   let debuggerInterval: any = null;
-  if (typeof window !== 'undefined' && !window.location.search.includes('debug=1')) {
+  if (typeof window !== 'undefined' && import.meta.env?.PROD && !window.location.search.includes('debug=1')) {
     debuggerInterval = setInterval(() => {
       const start = performance.now();
-      // eslint-disable-next-line no-eval
       try {
         const check = new Function('debugger');
         check();
       } catch {}
       const elapsed = performance.now() - start;
       if (elapsed > 100) {
-        // DevTools breakpoint pause detected
         try {
           sessionStorage.setItem('khelv_tamper_flag', '1');
         } catch {}
@@ -121,7 +114,7 @@ export function initRuntimeSecurityShield(): () => void {
   window.addEventListener('dragstart', handleDragStart, { capture: true });
 
   return () => {
-    window.removeEventListener('contextmenu', handleContextMenu);
+    window.removeEventListener('contextmenu', handleContextMenu, { capture: true });
     window.removeEventListener('keydown', handleKeyDown, { capture: true });
     window.removeEventListener('dragstart', handleDragStart, { capture: true });
     if (debuggerInterval) clearInterval(debuggerInterval);

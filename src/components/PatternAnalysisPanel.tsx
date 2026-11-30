@@ -4,6 +4,7 @@ import { DrawItem, WinGoMode, isK3Game } from '../services/lotteryService';
 import { ClusterVote, get_big_small, UserCalculationDetail, DynamicTrendRecognitionResult } from '../logic/jujutsuEngine';
 import { BacktestSummary } from '../logic/backtestEngine';
 import { PatternMomentumWidget } from './PatternMomentumWidget';
+import { MarketVolatilityHeatmap } from './MarketVolatilityHeatmap';
 
 interface PatternAnalysisPanelProps {
   gameMode: WinGoMode;
@@ -257,14 +258,14 @@ export const PatternAnalysisPanel: React.FC<PatternAnalysisPanelProps> = ({
       <div className="rounded-2xl bg-[#090e1d]/80 backdrop-blur-xl ring-1 ring-white/10 border border-sky-500/35 p-4 shadow-lg">
         <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
           <h2 className="font-display font-black text-sm sm:text-base text-white tracking-wider">
-            KHELV GAME PENEL · 28-ALGO BACKTEST &amp; D3 PATTERN LAB
+            KHELV GAME PENEL · 29-ALGO BACKTEST &amp; D3 PATTERN LAB
           </h2>
           <span className="text-[11px] px-2.5 py-0.5 rounded-md bg-emerald-950 text-emerald-300 font-mono font-bold border border-emerald-500/40">
             {gameMode} · {backtestSummary?.datasetSize ?? drawItems.length} ROUNDS TESTED
           </span>
         </div>
         <p className="text-xs text-slate-400">
-          Full historical dataset backtesting across 28 quantitative algorithms (Mirror, Dragon &amp; ZigZag Shield), 12 chronological market regime blocks, 170,000 differentiated calculations, and 18 consensus clusters.
+          Full historical dataset backtesting across 29 quantitative algorithms (Length 3–10 Matrix + Mirror, Dragon &amp; ZigZag Shield), 12 chronological market regime blocks, 170,000 differentiated calculations, and 19 consensus clusters.
         </p>
 
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-3 font-mono tabular-nums">
@@ -298,6 +299,16 @@ export const PatternAnalysisPanel: React.FC<PatternAnalysisPanelProps> = ({
         defaultExpanded={true}
       />
 
+      {/* D3-BASED 50-ROUND MARKET VOLATILITY & FREQUENCY VELOCITY HEATMAP */}
+      <MarketVolatilityHeatmap
+        drawItems={drawItems}
+        gameMode={gameMode}
+        dtrAnalysis={dtrAnalysis}
+        backtestSummary={backtestSummary}
+        className="w-full shadow-2xl"
+        defaultExpanded={true}
+      />
+
       {/* Responsive 2-Column Analytical Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
         {/* LEFT: 28-Algo Backtest Leaderboard + 12-Window Chronological Matrix */}
@@ -306,7 +317,7 @@ export const PatternAnalysisPanel: React.FC<PatternAnalysisPanelProps> = ({
             <div className="rounded-2xl bg-[#090e1d]/80 backdrop-blur-xl ring-1 ring-white/10 border border-sky-500/35 p-4 shadow-lg">
               <div className="flex items-center justify-between mb-3">
                 <h3 className="font-display font-extrabold text-sm text-sky-300">
-                  28-Algorithm Full Backtest Leaderboard
+                  {backtestSummary.strategyRankings.length}-Algorithm Full Backtest Leaderboard
                 </h3>
                 <span className="text-[10px] px-2 py-0.5 rounded bg-sky-950 text-sky-300 font-mono font-bold border border-sky-500/40 tabular-nums">
                   {backtestSummary.totalSimulatedRounds} Sim · {backtestSummary.executionTimeMs}ms
@@ -407,6 +418,91 @@ export const PatternAnalysisPanel: React.FC<PatternAnalysisPanelProps> = ({
                     <div className="flex justify-between">
                       <span className="text-sky-300">L1: {blk.l1Accuracy}%</span>
                       <span className="text-emerald-400 font-bold">U3: {blk.under3FixRate}%</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* EXHAUSTIVE LENGTH 3-10 SIZE PATTERN ADAPTIVE MATRIX (4,080 TRANSITIONS) */}
+          {backtestSummary?.patternMatrix3To10 && (
+            <div
+              data-testid="pattern-matrix-3-10-card"
+              className="rounded-2xl bg-[#090e1d] border border-indigo-500/40 p-4 shadow-lg"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+                <h3 className="font-display font-extrabold text-sm text-indigo-300">
+                  Length 3–10 Adaptive Pattern Matrix ({backtestSummary.patternMatrix3To10.totalCatalogTransitions} Combos)
+                </h3>
+                <span className="text-[10px] px-2 py-0.5 rounded bg-indigo-950 text-indigo-200 font-mono font-bold border border-indigo-500/40">
+                  {backtestSummary.patternMatrix3To10.archetypeTag}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-3 text-center font-mono tabular-nums text-[10px]">
+                <div className="p-2 rounded-xl bg-[#050814] border border-slate-800">
+                  <div className="text-slate-400">DOMINANT LEN</div>
+                  <div className="text-sm font-black text-sky-300">
+                    L{backtestSummary.patternMatrix3To10.dominantLength}
+                  </div>
+                </div>
+                <div className="p-2 rounded-xl bg-[#050814] border border-slate-800">
+                  <div className="text-slate-400">MATRIX U2 / U3</div>
+                  <div className="text-sm font-black text-emerald-400">
+                    {backtestSummary.patternMatrix3To10.estimatedU2FixRate}% / {backtestSummary.patternMatrix3To10.estimatedU3FixRate}%
+                  </div>
+                </div>
+                <div className="p-2 rounded-xl bg-[#050814] border border-slate-800">
+                  <div className="text-slate-400">VOLATILITY</div>
+                  <div className="text-sm font-black text-amber-300">
+                    {backtestSummary.patternMatrix3To10.volatilityIndex}%
+                  </div>
+                </div>
+                <div className="p-2 rounded-xl bg-[#050814] border border-slate-800">
+                  <div className="text-slate-400">REC SHIFT</div>
+                  <div
+                    className={`text-sm font-black ${
+                      backtestSummary.patternMatrix3To10.recoveryShiftSize === 'BIG'
+                        ? 'text-[#ff4d6d]'
+                        : 'text-[#10b981]'
+                    }`}
+                  >
+                    {backtestSummary.patternMatrix3To10.recoveryShiftSize}
+                  </div>
+                </div>
+              </div>
+
+              <div className="space-y-1 max-h-56 overflow-y-auto scrollbar-thin pr-1 font-mono text-[10px] tabular-nums">
+                {backtestSummary.patternMatrix3To10.matchedByLength.map((m) => (
+                  <div
+                    key={m.length}
+                    className={`p-2 rounded-xl border flex items-center justify-between gap-2 ${
+                      m.length === backtestSummary.patternMatrix3To10?.dominantLength
+                        ? 'bg-indigo-950/35 border-indigo-400/50'
+                        : 'bg-[#050814] border-slate-800/80'
+                    }`}
+                  >
+                    <div className="min-w-0">
+                      <span className="text-sky-300 font-bold">L{m.length}</span>{' '}
+                      <span className="text-white font-bold tracking-wider">{m.patternCode}</span>
+                      <span className="text-slate-400 ml-2">
+                        ({m.totalCount}x: {m.nextBigCount}B / {m.nextSmallCount}S)
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <span className="text-emerald-400">
+                        U2:{Math.max(m.u2BigFixRate, m.u2SmallFixRate)}% · U3:{Math.max(m.u3BigFixRate, m.u3SmallFixRate)}%
+                      </span>
+                      <span
+                        className={`px-1.5 py-0.5 rounded font-bold ${
+                          m.recommendedSide === 'BIG'
+                            ? 'bg-[#ff4d6d]/20 text-[#ff4d6d]'
+                            : 'bg-[#10b981]/20 text-[#10b981]'
+                        }`}
+                      >
+                        {m.recommendedSide}
+                      </span>
                     </div>
                   </div>
                 ))}
@@ -554,10 +650,10 @@ export const PatternAnalysisPanel: React.FC<PatternAnalysisPanelProps> = ({
           <div className="rounded-2xl bg-[#090e1d]/80 backdrop-blur-xl ring-1 ring-white/10 border border-slate-800 p-4 shadow-lg">
             <div className="flex items-center justify-between mb-2">
               <h3 className="font-display font-extrabold text-sm text-amber-300">
-                18-Cluster Consensus Voting Matrix
+                {clusterVotes.length}-Cluster Consensus Voting Matrix
               </h3>
               <span className="text-[11px] text-emerald-400 font-mono font-bold">
-                2,560,000+ Nodes
+                3,136,000+ Nodes
               </span>
             </div>
             <div className="space-y-1.5 max-h-64 overflow-y-auto scrollbar-thin pr-1">

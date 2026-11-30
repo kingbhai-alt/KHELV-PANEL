@@ -94,5 +94,19 @@
     "lastSeenAt": 1795665769390,
     "isRevoked": false,
     "boundDeviceLabel": "Windows PC (Desktop) - Chrome"
+  },
+  {
+    "keyId": "JJS-ACC48301",
+    "licenseKey": "JUJUTSU-ADMIN-LIFETIME-ACC48301-126FF759A-4A6292FCBEAFB530",
+    "tier": "ADMIN",
+    "duration": "LIFETIME",
+    "durationSeconds": 3153201453,
+    "createdAt": 1796041836835,
+    "expiresAt": 4949243290000,
+    "boundDeviceId": "DEV-BF2C-D665-A20A-1D8F",
+    "firstActivatedAt": 1796041836835,
+    "lastSeenAt": 1796041836835,
+    "isRevoked": false,
+    "boundDeviceLabel": "Windows PC (Desktop) - Chrome"
   }
 ]

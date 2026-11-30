@@ -102,6 +102,10 @@ export default function App() {
   const [dtrAnalysis, setDtrAnalysis] = useState<DynamicTrendRecognitionResult | undefined>(undefined);
   const [isAppDecoderOpen, setIsAppDecoderOpen] = useState<boolean>(false);
   const [previousWasLoss, setPreviousWasLoss] = useState<boolean>(false);
+  const [recoveryMode, setRecoveryMode] = useState<boolean>(false);
+  const recoveryModeRef = useRef<boolean>(false);
+  const latestDrawItemsRef = useRef<DrawItem[]>([]);
+  const cachedDbPredictionsRef = useRef<StoredPredictionLog[]>([]);
 
   const [currentPrediction, setCurrentPrediction] = useState<{
     period: string;
@@ -241,15 +245,18 @@ export default function App() {
     if (!licenseSession) return;
 
     const interval = setInterval(async () => {
-      // Hardware Fingerprint Verification
+      // Hardware Fingerprint Verification (Device ID + GPU/Canvas Hardware Sig)
       try {
         const hw = await getDeviceFingerprint();
-        if (licenseSession.deviceId && hw.deviceId !== licenseSession.deviceId) {
+        if (
+          (licenseSession.deviceId && hw.deviceId !== licenseSession.deviceId) ||
+          (licenseSession.hardwareSig && hw.hardwareSig !== licenseSession.hardwareSig)
+        ) {
           clearSession();
           setLicenseSession(null);
           setSelectedMode(null);
           setHistory([]);
-          setKeyGateError('HARDWARE MISMATCH: Device ID changed or unauthorized hardware detected. Access locked.');
+          setKeyGateError('HARDWARE MISMATCH: Device ID or hardware signature changed. Access locked.');
           return;
         }
       } catch {}
@@ -353,6 +360,94 @@ export default function App() {
     }));
   };
 
+  const handleToggleRecoveryMode = () => {
+    const nextRecovery = !recoveryModeRef.current;
+    recoveryModeRef.current = nextRecovery;
+    setRecoveryMode(nextRecovery);
+
+    if (!selectedMode || latestDrawItemsRef.current.length === 0) return;
+    const isK3 = isK3Game(selectedMode);
+    const items = latestDrawItemsRef.current;
+    const recentSlice = items.slice(0, 25000);
+    const recentNumbers = recentSlice.map((it) => Number(it.number));
+    const recentPeriods = recentSlice.map((it) => it.issueNumber);
+    const targetPeriod =
+      lastPredictedIssueRef.current || currentPrediction.period || String(Date.now());
+
+    const nextPredObj = jujutsu_high_winning_predictor(
+      targetPeriod,
+      recentNumbers,
+      currentPrediction.prediction !== '---' ? currentPrediction.prediction : null,
+      currentLossLevelRef.current,
+      lastActualDrawnRef.current,
+      isK3,
+      recentPeriods,
+      cachedDbPredictionsRef.current,
+      nextRecovery
+    );
+
+    setUserCalcDetail(nextPredObj.userCalcDetail);
+    setClusterVotes(nextPredObj.clusterVotes);
+    setConsensusRate(nextPredObj.consensusRate);
+    setDtrAnalysis(nextPredObj.dtrAnalysis);
+    if (nextPredObj.backtestSummary) {
+      setBacktestSummary(nextPredObj.backtestSummary);
+    }
+
+    const curAiState =
+      selfLearningStateRef.current || loadSelfLearningState(selectedMode);
+    const boost = computeSelfLearningBoost(
+      nextPredObj,
+      recentNumbers,
+      currentLossLevelRef.current,
+      isK3,
+      curAiState,
+      nextRecovery
+    );
+
+    const finalPred = boost.boostedPrediction;
+    const finalDigit = boost.boostedDigit;
+    const finalConf = boost.boostedConfidence;
+    const finalPair: [number, number] =
+      finalPred === nextPredObj.prediction
+        ? nextPredObj.predictedNumbers
+        : isK3
+        ? finalPred === 'BIG'
+          ? [11, 13]
+          : [8, 9]
+        : finalPred === 'BIG'
+        ? [6, 7]
+        : [2, 3];
+    const finalRule =
+      finalPred !== nextPredObj.prediction
+        ? `${boost.boostReason}${nextRecovery ? ' | RECOVERY MODE ACTIVE' : ''}`
+        : nextPredObj.rule;
+
+    const updatedRecord = {
+      pred: finalPred,
+      predDigit: finalDigit,
+      singleJackpotDigit: finalDigit,
+      predNumbers: finalPair,
+      conf: finalConf,
+      rule: finalRule,
+      lossLevel: currentLossLevelRef.current,
+      period: targetPeriod,
+    };
+
+    lastActivePredictionRef.current = updatedRecord;
+    predictionHistoryMap.current.set(targetPeriod, updatedRecord);
+    setCurrentPrediction({
+      period: targetPeriod,
+      prediction: finalPred,
+      predictedDigit: finalDigit,
+      singleJackpotDigit: finalDigit,
+      singleJackpotConfidence: finalConf,
+      predictedNumbers: finalPair,
+      confidence: finalConf,
+      rule: finalRule,
+    });
+  };
+
   // Sync remaining seconds with real wall clock according to mode
   useEffect(() => {
     if (!selectedMode) return;
@@ -386,7 +481,8 @@ export default function App() {
 
     const processLotteryRound = async () => {
       try {
-        const token = idTokenRef.current || licenseSession.authToken || getMemoryAuthToken();
+        // Only call /api/db/* routes when a Firebase ID token is present (license session tokens are for /api/license/*)
+        const token = idTokenRef.current;
 
         if (!dbDrawsLoadedOnce && token) {
           dbDrawsLoadedOnce = true;
@@ -401,14 +497,16 @@ export default function App() {
         const liveItems: DrawItem[] = await fetchLiveDrawHistory(selectedMode);
         if (!isMounted || !liveItems || liveItems.length === 0) return;
 
-        // Auto-save live draws into PostgreSQL database
+        // Auto-save live draws into database when authenticated
         if (token) {
           syncDrawsToDatabase(token, selectedMode, liveItems).catch(() => {});
         }
 
-        // Merge live API draws + DB stored draws + 500 JaiClub historical dataset
+        // Merge live API draws + DB stored draws + historical dataset
         const items = mergeWith500Dataset([...liveItems, ...cachedDbDraws], selectedMode);
         cachedDbDraws = items;
+        latestDrawItemsRef.current = items;
+        cachedDbPredictionsRef.current = cachedDbPredictions;
 
         setIsApiLive(true);
         setDrawItems(items);
@@ -685,8 +783,8 @@ export default function App() {
           lastPredictedIssueRef.current = nextIssueNum;
 
           const isK3 = isK3Game(selectedMode);
-          // Deep historical dataset: pass all 999+ DB & live rounds + saved DB prediction logs for backtesting BEFORE prediction
-          const recentSlice = items.slice(0, 5000);
+          // Deep historical dataset: pass up to 25,000 DB & live rounds + saved DB prediction logs BEFORE prediction
+          const recentSlice = items.slice(0, 25000);
           const recentNumbers = recentSlice.map((it) => Number(it.number));
           const recentPeriods = recentSlice.map((it) => it.issueNumber);
 
@@ -698,7 +796,8 @@ export default function App() {
             lastActualDrawnRef.current,
             isK3,
             recentPeriods,
-            cachedDbPredictions
+            cachedDbPredictions,
+            recoveryModeRef.current
           );
 
           setUserCalcDetail(nextPredObj.userCalcDetail);
@@ -733,7 +832,8 @@ export default function App() {
             recentNumbers,
             currentLossLevelRef.current,
             isK3,
-            curAiState
+            curAiState,
+            recoveryModeRef.current
           );
 
           basePredByPeriodRef.current.set(nextIssueNum, {
@@ -1060,6 +1160,8 @@ export default function App() {
             onAskGeminiNow={handleAskGeminiNow}
             celebrationResult={celebrationResult}
             onDismissCelebration={() => setCelebrationResult(null)}
+            recoveryMode={recoveryMode}
+            onToggleRecoveryMode={handleToggleRecoveryMode}
           />
         </div>
       )}

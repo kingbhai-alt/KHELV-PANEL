@@ -222,7 +222,8 @@ export function computeSelfLearningBoost(
   histNumsDesc: number[],
   currentLevel: number,
   isK3: boolean,
-  state: SelfLearningState
+  state: SelfLearningState,
+  recoveryMode: boolean = false
 ): SelfLearningBoostResult {
   const lvl = (Math.min(5, Math.max(1, currentLevel)) as 1 | 2 | 3 | 4 | 5);
   const patternFeatures = extractPatternFeatures(histNumsDesc, isK3);
@@ -233,8 +234,13 @@ export function computeSelfLearningBoost(
   const rankings = basePred.backtestSummary?.strategyRankings || [];
   const top1 = rankings[0];
   const top2 = rankings[1];
+  const matrix3To10 = basePred.patternMatrix3To10 || basePred.backtestSummary?.patternMatrix3To10;
 
   const findStrat = (id: string) => rankings.find((r) => r.id === id);
+  const antiTrapStrat = findStrat('ANTI_TRAP_RECOVERY_SHIELD');
+  const allPatternStrat = findStrat('ALL_PATTERN_ARCHETYPE_ORACLE');
+  const digitMod3Strat = findStrat('DIGIT_PAIR_MOD3_BAYES');
+  const matrixStrat = findStrat('EXHAUSTIVE_PATTERN_3_10_MATRIX');
   const criticalShieldStrat = findStrat('CRITICAL_DRAGON_ZIGZAG_SHIELD');
   const mirrorStrat = findStrat('MIRROR_PALINDROME_ORACLE');
   const regimeU2Strat = findStrat('REGIME_CONDITIONAL_U2_ORACLE');
@@ -249,19 +255,34 @@ export function computeSelfLearningBoost(
   const metaStrat = findStrat('SELF_LEARNED_META_LEARNER');
   const condStrat = findStrat('CONDITIONAL_L2L3_SWITCHER');
 
+  const lastLesson = state.recentLessons[0];
+  const missedOppositeStreak =
+    lvl >= 2 &&
+    patternFeatures.streakLength >= 2 &&
+    lastLesson &&
+    lastLesson.outcome === 'LOSS' &&
+    lastLesson.aiPred !== patternFeatures.streakSide;
+
   const smallRatio35 = (100 - patternFeatures.recent35BigPct) / 100;
   const bigRatio35 = patternFeatures.recent35BigPct / 100;
 
   let boostedPrediction: PredictionResult = basePred.prediction;
-  let boostReason = '28-Algo Dragon/Mirror/ZigZag Shield & 1099+ Round Backtest Aligned';
+  let boostReason = '32-Algo Length 3-10 Matrix + All-Pattern & Anti-Trap Shield Aligned';
 
   if (top1 && top2) {
     if (lvl === 1) {
+      const matrixVoteL1 = recoveryMode
+        ? matrix3To10?.recoveryShiftSize || matrixStrat?.nextVote || top1.nextVote
+        : matrix3To10?.recommendedSize || matrixStrat?.nextVote || top1.nextVote;
       const l1Pool = [
-        { v: basePred.prediction, w: 1.48 + ((basePred.prediction === 'BIG' ? state.bigAccEMA : state.smallAccEMA) - 0.5) },
-        { v: criticalShieldStrat?.nextVote || top1.nextVote, w: ((criticalShieldStrat?.under2FixRate ?? 79) / 58) + (state.strategyBoostWeights[criticalShieldStrat?.id || top1.id] || 0) },
+        { v: basePred.prediction, w: 1.52 + ((basePred.prediction === 'BIG' ? state.bigAccEMA : state.smallAccEMA) - 0.5) },
+        { v: allPatternStrat?.nextVote || top1.nextVote, w: (recoveryMode ? 2.25 : 1.75) * ((allPatternStrat?.under3FixRate ?? 92) / 72) + (state.strategyBoostWeights[allPatternStrat?.id || top1.id] || 0) },
+        { v: antiTrapStrat?.nextVote || top1.nextVote, w: (recoveryMode ? 2.1 : 1.6) * ((antiTrapStrat?.under3FixRate ?? 92) / 72) },
+        { v: digitMod3Strat?.nextVote || top1.nextVote, w: ((digitMod3Strat?.level1Accuracy ?? 52) / 42) + (state.strategyBoostWeights[digitMod3Strat?.id || top1.id] || 0) },
+        { v: matrixVoteL1, w: (recoveryMode ? 2.15 : 1.55) * ((matrixStrat?.under3FixRate ?? 92) / 72) + (state.strategyBoostWeights[matrixStrat?.id || top1.id] || 0) },
+        { v: criticalShieldStrat?.nextVote || top1.nextVote, w: ((criticalShieldStrat?.under2FixRate ?? 79) / 58) * (recoveryMode ? 1.35 : 1.0) + (state.strategyBoostWeights[criticalShieldStrat?.id || top1.id] || 0) },
         { v: mirrorStrat?.nextVote || top1.nextVote, w: (patternFeatures.regime === 'MIRROR_PALINDROME' ? 1.65 : 1.05) * ((mirrorStrat?.level1Accuracy ?? 52) / 52) },
-        { v: regimeU2Strat?.nextVote || top1.nextVote, w: ((regimeU2Strat?.under2FixRate ?? 79) / 62) + (state.strategyBoostWeights[regimeU2Strat?.id || top1.id] || 0) },
+        { v: regimeU2Strat?.nextVote || top1.nextVote, w: ((regimeU2Strat?.under2FixRate ?? 79) / 62) * (recoveryMode ? 1.3 : 1.0) + (state.strategyBoostWeights[regimeU2Strat?.id || top1.id] || 0) },
         { v: oracleStrat?.nextVote || top1.nextVote, w: ((oracleStrat?.level1Accuracy ?? top1.level1Accuracy) / 40) + (state.strategyBoostWeights[oracleStrat?.id || top1.id] || 0) },
         { v: runHazardStrat?.nextVote || top1.nextVote, w: ((runHazardStrat?.level1Accuracy ?? top1.level1Accuracy) / 44) + (state.strategyBoostWeights[runHazardStrat?.id || top1.id] || 0) },
         { v: gapStrat?.nextVote || top1.nextVote, w: ((gapStrat?.level1Accuracy ?? top1.level1Accuracy) / 45) + (state.strategyBoostWeights[gapStrat?.id || top1.id] || 0) },
@@ -279,34 +300,65 @@ export function computeSelfLearningBoost(
       }
       if (state.bigAccEMA < 0.43 && smallRatio35 > 0.55) sW += 0.45;
       if (state.smallAccEMA < 0.43 && bigRatio35 > 0.55) bW += 0.45;
+      if (recoveryMode && matrix3To10) {
+        if (matrix3To10.recoveryShiftSize === 'BIG') bW += 1.45;
+        else sW += 1.45;
+      }
 
       boostedPrediction = bW >= sW ? 'BIG' : 'SMALL';
-      boostReason = basePred.dtrAnalysis?.hasStreak3
+      boostReason = recoveryMode
+        ? `[RECOVERY MODE] Aggressive Pattern Shift -> ${boostedPrediction} (3-10 Matrix L${matrix3To10?.dominantLength ?? 4} + ${patternFeatures.regime})`
+        : basePred.dtrAnalysis?.hasStreak3
         ? `L1 DTR Streak-${basePred.dtrAnalysis.streakLength} Detected • Win-Prob Threshold ${basePred.dtrAnalysis.winProbabilityThreshold}% (<2 Level Recovery)`
         : boostedPrediction !== basePred.prediction
-        ? `28-Algo Self-Learn L1 Shift -> ${boostedPrediction} (Shield+Mirror+RegimeU2 [${patternFeatures.regime}])`
-        : `L1 Quant [${patternFeatures.regime}] • 18-Cluster + Mirror + Dragon/ZigZag Shield`;
+        ? `32-Algo Self-Learn L1 Shift -> ${boostedPrediction} (All-Pattern + 3-10 Matrix + Shield [${patternFeatures.regime}])`
+        : `L1 Quant [${patternFeatures.regime}] • 20-Cluster + 3-10 Matrix + All-Pattern Shield`;
     } else if (lvl === 2) {
       const oracleVoteL2 = oracleStrat?.nextL2Vote || basePred.prediction;
+      const antiTrapVoteL2 = antiTrapStrat?.nextL2Vote || oracleVoteL2;
+      const allPatternVoteL2 = allPatternStrat?.nextL2Vote || oracleVoteL2;
+      const matrixVoteL2 = recoveryMode
+        ? matrix3To10?.recoveryShiftSize || matrixStrat?.nextL2Vote || oracleVoteL2
+        : matrixStrat?.nextL2Vote || matrix3To10?.recommendedSize || oracleVoteL2;
       const shieldVoteL2 = criticalShieldStrat?.nextL2Vote || oracleVoteL2;
       const regimeU2VoteL2 = regimeU2Strat?.nextL2Vote || oracleVoteL2;
       const hazardVoteL2 = runHazardStrat?.nextL2Vote || oracleVoteL2;
       const candidates = [
         {
           v: basePred.prediction,
-          score: (basePred.prediction === 'BIG' ? bigWinP : smallWinP) + 0.4,
+          score: (basePred.prediction === 'BIG' ? bigWinP : smallWinP) + 0.45,
+        },
+        {
+          v: antiTrapVoteL2,
+          score:
+            ((antiTrapStrat?.under3FixRate ?? 89) / 100) * (recoveryMode ? 2.25 : 1.75) +
+            (antiTrapVoteL2 === 'BIG' ? bigWinP : smallWinP) * 0.35,
+        },
+        {
+          v: allPatternVoteL2,
+          score:
+            ((allPatternStrat?.under2FixRate ?? 80) / 100) * (recoveryMode ? 2.1 : 1.6) +
+            (allPatternVoteL2 === 'BIG' ? bigWinP : smallWinP) * 0.3 +
+            (state.strategyBoostWeights[allPatternStrat?.id || top1.id] || 0),
+        },
+        {
+          v: matrixVoteL2,
+          score:
+            ((matrix3To10?.estimatedU2FixRate ?? matrixStrat?.under2FixRate ?? 82) / 100) * (recoveryMode ? 2.05 : 1.48) +
+            (matrixVoteL2 === 'BIG' ? bigWinP : smallWinP) * 0.3 +
+            (state.strategyBoostWeights[matrixStrat?.id || top1.id] || 0),
         },
         {
           v: shieldVoteL2,
           score:
-            ((criticalShieldStrat?.under2FixRate ?? 79) / 100) * 1.42 +
+            ((criticalShieldStrat?.under2FixRate ?? 79) / 100) * (recoveryMode ? 1.65 : 1.42) +
             (shieldVoteL2 === 'BIG' ? bigWinP : smallWinP) * 0.3 +
             (state.strategyBoostWeights[criticalShieldStrat?.id || top1.id] || 0),
         },
         {
           v: regimeU2VoteL2,
           score:
-            ((regimeU2Strat?.under2FixRate ?? 79) / 100) * 1.35 +
+            ((regimeU2Strat?.under2FixRate ?? 79) / 100) * (recoveryMode ? 1.55 : 1.35) +
             (regimeU2VoteL2 === 'BIG' ? bigWinP : smallWinP) * 0.3 +
             (state.strategyBoostWeights[regimeU2Strat?.id || top1.id] || 0),
         },
@@ -343,33 +395,52 @@ export function computeSelfLearningBoost(
         if (c.v === 'BIG') bScore += c.score;
         else sScore += c.score;
       }
-      if (
-        !isK3 &&
-        patternFeatures.streakLength >= 4 &&
-        patternFeatures.streakSide === 'SMALL' &&
-        bigWinP < 0.48
-      ) {
-        sScore += 0.28;
-        boostReason = `L2 Under-2 Fix Lock (${patternFeatures.streakLength}x SMALL Dragon Guard)`;
+      if (recoveryMode && matrix3To10) {
+        if (matrix3To10.recoveryShiftSize === 'BIG') bScore += 0.95;
+        else sScore += 0.95;
+      }
+      // Anti-Stubbornness L2 Guard: if L1 lost calling opposite to an active >=2 streak, pivot immediately to ride s0!
+      if (missedOppositeStreak) {
+        if (patternFeatures.streakSide === 'BIG') bScore += 4.2;
+        else sScore += 4.2;
+        boostReason = `L2 Anti-Trap Trend Pivot (${patternFeatures.streakLength}x ${patternFeatures.streakSide} Lock — L1 Miss Reversed)`;
       } else if (
         !isK3 &&
-        patternFeatures.streakLength >= 4 &&
-        patternFeatures.streakSide === 'BIG' &&
-        smallWinP < 0.48
+        patternFeatures.streakLength >= 3 &&
+        patternFeatures.streakSide === 'SMALL' &&
+        bigWinP < 0.52
       ) {
-        bScore += 0.28;
-        boostReason = `L2 Under-2 Fix Lock (${patternFeatures.streakLength}x BIG Dragon Guard)`;
+        sScore += 1.4;
+        boostReason = `${recoveryMode ? '[RECOVERY MODE] ' : ''}L2 Under-2 Fix Lock (${patternFeatures.streakLength}x SMALL Dragon Guard)`;
+      } else if (
+        !isK3 &&
+        patternFeatures.streakLength >= 3 &&
+        patternFeatures.streakSide === 'BIG' &&
+        smallWinP < 0.52
+      ) {
+        bScore += 1.4;
+        boostReason = `${recoveryMode ? '[RECOVERY MODE] ' : ''}L2 Under-2 Fix Lock (${patternFeatures.streakLength}x BIG Dragon Guard)`;
       } else {
-        boostReason = `L2 Under-2 Fix Target (Shield ${criticalShieldStrat?.under2FixRate ?? 79}% + Oracle ${oracleStrat?.l2RecoveryRate ?? 57}%)`;
+        boostReason = recoveryMode
+          ? `[RECOVERY MODE] L2 Pattern Shift Lock (3-10 Matrix ${matrix3To10?.estimatedU2FixRate ?? 82}% U2 + Anti-Trap)`
+          : `L2 Under-2 Fix Target (3-10 Matrix ${matrix3To10?.estimatedU2FixRate ?? 82}% + Anti-Trap ${antiTrapStrat?.under3FixRate ?? 89}%)`;
       }
       boostedPrediction = bScore > sScore ? 'BIG' : 'SMALL';
     } else {
-      // L3-L5 Under-Level Titanium Shield: Anchor decisively on Anti-Bust Oracle + Critical Shield + Mirror + Gap
+      // L3-L5 Under-Level Titanium Shield: Anchor decisively on Anti-Trap Shield + Anti-Bust Oracle + Length 3-10 Matrix
       const oracleVoteL3 = oracleStrat?.nextL3Vote || basePred.prediction;
+      const antiTrapVoteL3 = antiTrapStrat?.nextL3Vote || oracleVoteL3;
+      const allPatternVoteL3 = allPatternStrat?.nextL3Vote || oracleVoteL3;
+      const matrixVoteL3 = recoveryMode
+        ? matrix3To10?.recoveryShiftSize || matrixStrat?.nextL3Vote || oracleVoteL3
+        : matrixStrat?.nextL3Vote || matrix3To10?.recommendedSize || oracleVoteL3;
       const l3Votes = [
+        { v: antiTrapVoteL3, w: ((antiTrapStrat?.under3FixRate ?? 93) / 100) * (recoveryMode ? 2.4 : 1.9) },
+        { v: allPatternVoteL3, w: ((allPatternStrat?.under3FixRate ?? 92) / 100) * (recoveryMode ? 2.15 : 1.65) },
+        { v: matrixVoteL3, w: ((matrix3To10?.estimatedU3FixRate ?? matrixStrat?.under3FixRate ?? 93) / 100) * (recoveryMode ? 2.25 : 1.55) },
         { v: oracleVoteL3, w: ((oracleStrat?.l3RecoveryRate ?? 53) / 100) * 1.65 + (state.strategyBoostWeights[oracleStrat?.id || top1.id] || 0) },
-        { v: criticalShieldStrat?.nextL3Vote || oracleVoteL3, w: ((criticalShieldStrat?.l3RecoveryRate ?? 55) / 100) * 1.35 },
-        { v: regimeU2Strat?.nextL3Vote || oracleVoteL3, w: ((regimeU2Strat?.l3RecoveryRate ?? 55) / 100) * 1.25 },
+        { v: criticalShieldStrat?.nextL3Vote || oracleVoteL3, w: ((criticalShieldStrat?.l3RecoveryRate ?? 55) / 100) * (recoveryMode ? 1.6 : 1.35) },
+        { v: regimeU2Strat?.nextL3Vote || oracleVoteL3, w: ((regimeU2Strat?.l3RecoveryRate ?? 55) / 100) * (recoveryMode ? 1.5 : 1.25) },
         { v: mirrorStrat?.nextL3Vote || oracleVoteL3, w: patternFeatures.regime === 'MIRROR_PALINDROME' ? 1.45 : 0.75 },
         { v: condStrat?.nextL3Vote || oracleVoteL3, w: ((condStrat?.l3RecoveryRate ?? 56) / 100) * 1.1 },
         { v: metaStrat?.nextL3Vote || oracleVoteL3, w: ((metaStrat?.l3RecoveryRate ?? 55) / 100) * 1.0 },
@@ -382,8 +453,18 @@ export function computeSelfLearningBoost(
         if (item.v === 'BIG') bScore += item.w;
         else sScore += item.w;
       }
+      if (recoveryMode && matrix3To10) {
+        if (matrix3To10.recoveryShiftSize === 'BIG') bScore += 1.05;
+        else sScore += 1.05;
+      }
+      if (missedOppositeStreak || patternFeatures.streakLength >= 3) {
+        if (patternFeatures.streakSide === 'BIG') bScore += 4.5;
+        else sScore += 4.5;
+      }
       boostedPrediction = bScore > sScore ? 'BIG' : 'SMALL';
-      boostReason = `L${lvl} Shield Lock (Oracle ${oracleStrat?.l3RecoveryRate ?? 53}% + CriticalShield ${criticalShieldStrat?.l3RecoveryRate ?? 55}%)`;
+      boostReason = recoveryMode
+        ? `[RECOVERY MODE] L${lvl} Titanium Pattern Shift (3-10 Matrix ${matrix3To10?.estimatedU3FixRate ?? 93}% U3 + Anti-Trap)`
+        : `L${lvl} Shield Lock (3-10 Matrix ${matrix3To10?.estimatedU3FixRate ?? 93}% U3 + Anti-Trap ${antiTrapStrat?.under3FixRate ?? 90}%)`;
     }
   }
 

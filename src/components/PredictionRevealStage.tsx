@@ -16,6 +16,7 @@ interface PredictionRevealStageProps {
   decodeKey: string;
   isDecodingOverlayActive?: boolean;
   baseStake?: number;
+  recoveryMode?: boolean;
 }
 
 export const PredictionRevealStage: React.FC<PredictionRevealStageProps> = ({
@@ -31,6 +32,7 @@ export const PredictionRevealStage: React.FC<PredictionRevealStageProps> = ({
   backtestSummary,
   isDecodingOverlayActive = false,
   baseStake = 100,
+  recoveryMode = false,
 }) => {
   const isMasked = isDecodingOverlayActive || prediction === '---';
   const mult =
@@ -55,12 +57,20 @@ export const PredictionRevealStage: React.FC<PredictionRevealStageProps> = ({
       <div className="absolute top-0 inset-x-0 h-[2px] bg-gradient-to-r from-sky-500 via-emerald-400 to-amber-400" />
 
       {/* Header Row */}
-      <div className="flex items-center justify-between gap-2 mb-3">
-        <div className="flex items-center gap-2 min-w-0">
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+        <div className="flex flex-wrap items-center gap-1.5 min-w-0">
           <span className="px-2 py-0.5 rounded-md bg-sky-950/90 text-sky-300 font-mono text-[10px] font-bold border border-sky-500/30 whitespace-nowrap shrink-0">
-            {isK3 ? 'K3 LIVE' : isTrx ? 'TRX LIVE' : '28-ALGO ORACLE'}
+            {isK3 ? 'K3 LIVE' : isTrx ? 'TRX LIVE' : '29-ALGO ORACLE'}
           </span>
-          <h2 className="font-display text-xs sm:text-sm font-extrabold tracking-wider text-white uppercase truncate">
+          {(recoveryMode || backtestSummary?.recoveryModeActive || rule?.includes('RECOVERY MODE')) && (
+            <span
+              data-testid="prediction-recovery-badge"
+              className="px-2 py-0.5 rounded-md bg-rose-950/90 text-rose-300 font-mono text-[10px] font-bold border border-rose-500/50 whitespace-nowrap shrink-0"
+            >
+              RECOVERY SHIFT
+            </span>
+          )}
+          <h2 className="font-display text-xs sm:text-sm font-extrabold tracking-wider text-white uppercase whitespace-nowrap">
             {isMasked ? (
               <>
                 <span className="sm:hidden">DECODING SIGNAL</span>
@@ -242,8 +252,22 @@ export const PredictionRevealStage: React.FC<PredictionRevealStageProps> = ({
                   </span>
                 </div>
 
+                {backtestSummary.patternMatrix3To10 && (
+                  <div className="px-2.5 py-1.5 rounded-lg bg-[#050814]/90 border border-indigo-500/35 flex flex-wrap items-center justify-between gap-2 text-[10px] text-indigo-200">
+                    <span>
+                      Matrix 3–10 ({backtestSummary.patternMatrix3To10.totalCatalogTransitions} Combos):{' '}
+                      <strong className="text-white">
+                        L{backtestSummary.patternMatrix3To10.dominantLength} · {backtestSummary.patternMatrix3To10.archetypeTag}
+                      </strong>
+                    </span>
+                    <span className="text-emerald-300 font-bold">
+                      M-U2 {backtestSummary.patternMatrix3To10.estimatedU2FixRate}% · M-U3 {backtestSummary.patternMatrix3To10.estimatedU3FixRate}%
+                    </span>
+                  </div>
+                )}
+
                 {rule && (
-                  <div className="flex items-center gap-1.5 px-2 py-1 text-[10px] text-slate-400">
+                  <div className="flex flex-wrap items-center gap-1.5 px-2 py-1 text-[10px] text-slate-400">
                     <span className="shrink-0">Engine:</span>
                     <span className="text-slate-200 truncate">{rule}</span>
                     {rule.includes('DTR:') && (
@@ -254,6 +278,11 @@ export const PredictionRevealStage: React.FC<PredictionRevealStageProps> = ({
                     {rule.includes('QD:') && (
                       <span className="shrink-0 px-1.5 py-0.5 rounded bg-cyan-950/80 border border-cyan-400/40 text-cyan-300 font-bold text-[9px] font-mono">
                         QUANTUM DRIFT
+                      </span>
+                    )}
+                    {(recoveryMode || rule.includes('RECOVERY MODE')) && (
+                      <span className="shrink-0 px-1.5 py-0.5 rounded bg-rose-950/80 border border-rose-400/40 text-rose-300 font-bold text-[9px] font-mono">
+                        RECOVERY SHIFT
                       </span>
                     )}
                   </div>

@@ -19,8 +19,8 @@ function khelvQuantumCodeShield(): Plugin {
         const asset = bundle[fileName];
         if (asset.type !== 'chunk' || !fileName.endsWith('.js')) continue;
 
-        const sourceCode = asset.code;
-        // Skip wrapping if static top-level ESM import/export statements exist
+        const sourceCode = asset.code.replace(/^\s*export\s*\{\s*\}\s*;?\s*$/gm, '');
+        // Skip wrapping only if non-empty static top-level ESM import/export statements remain
         if (/^\s*(import|export)\s/m.test(sourceCode)) {
           continue;
         }
@@ -71,6 +71,7 @@ export default defineConfig(({ command }) => {
       cssMinify: true,
       rollupOptions: {
         output: {
+          format: 'iife',
           inlineDynamicImports: true,
         },
       },

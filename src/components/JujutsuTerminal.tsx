@@ -9,7 +9,11 @@ import {
   isK3Game,
   isTrxGame,
 } from '../services/lotteryService';
-import { LicenseSession, formatRemainingTime } from '../services/licenseService';
+import {
+  LicenseSession,
+  formatRemainingTime,
+  generateHardwareBoundKey,
+} from '../services/licenseService';
 import { PatternAnalysisPanel } from './PatternAnalysisPanel';
 import { ClusterVote, UserCalculationDetail, get_big_small, DynamicTrendRecognitionResult } from '../logic/jujutsuEngine';
 import { BacktestSummary } from '../logic/backtestEngine';
@@ -19,6 +23,7 @@ import { SelfLearningState } from '../logic/aiSelfLearningEngine';
 import { PredictionRevealStage } from './PredictionRevealStage';
 import { PredictionDecoderOverlay } from './PredictionDecoderOverlay';
 import { PatternMomentumWidget } from './PatternMomentumWidget';
+import { MarketVolatilityHeatmap } from './MarketVolatilityHeatmap';
 import { CelebrationPopup } from './CelebrationPopup';
 import { getMuted, getVoiceEnabled, toggleMute, toggleVoice, sfx } from '../utils/audio';
 
@@ -58,6 +63,8 @@ interface JujutsuTerminalProps {
   onAskGeminiNow?: () => void;
   celebrationResult?: HistoryLogRow | null;
   onDismissCelebration?: () => void;
+  recoveryMode?: boolean;
+  onToggleRecoveryMode?: () => void;
 }
 
 export const JujutsuTerminal: React.FC<JujutsuTerminalProps> = ({
@@ -85,6 +92,8 @@ export const JujutsuTerminal: React.FC<JujutsuTerminalProps> = ({
   onAskGeminiNow,
   celebrationResult = null,
   onDismissCelebration,
+  recoveryMode = false,
+  onToggleRecoveryMode,
 }) => {
   const [activeTab, setActiveTab] = useState<'hack' | 'pattern' | 'my'>('hack');
   const [showKeyModal, setShowKeyModal] = useState(false);
@@ -98,6 +107,17 @@ export const JujutsuTerminal: React.FC<JujutsuTerminalProps> = ({
   const [isVoiceOn, setIsVoiceOn] = useState<boolean>(() => getVoiceEnabled());
   const [completedDecodeKey, setCompletedDecodeKey] = useState<string>('');
   const [selectedHistoryPopup, setSelectedHistoryPopup] = useState<HistoryLogRow | null>(null);
+  const [adminTargetDevice, setAdminTargetDevice] = useState<string>('');
+  const [adminDuration, setAdminDuration] = useState<'5M' | '1H' | '1D' | '7D' | '30D' | 'LIFETIME'>('7D');
+  const [adminTier, setAdminTier] = useState<'VIP' | 'PREMIUM' | 'ENTERPRISE' | 'ADMIN'>('VIP');
+  const [adminGenerating, setAdminGenerating] = useState<boolean>(false);
+  const [adminGeneratedKey, setAdminGeneratedKey] = useState<{
+    key: string;
+    formattedExpiry: string;
+    targetDeviceId: string;
+  } | null>(null);
+  const [adminGenError, setAdminGenError] = useState<string>('');
+  const [copiedGeneratedKey, setCopiedGeneratedKey] = useState<boolean>(false);
 
   useEffect(() => {
     if (!decodeKey) {
@@ -242,6 +262,35 @@ export const JujutsuTerminal: React.FC<JujutsuTerminalProps> = ({
     const enabled = toggleVoice();
     setIsVoiceOn(enabled);
     sfx.click();
+  };
+
+  const handleGenerateHwKey = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const target = adminTargetDevice.trim().toUpperCase();
+    if (!target || target.length < 6) {
+      setAdminGenError('Enter a valid target Device Hardware ID (e.g. DEV-XXXX-XXXX-XXXX-XXXX).');
+      return;
+    }
+    setAdminGenError('');
+    setAdminGenerating(true);
+    setAdminGeneratedKey(null);
+    const res = await generateHardwareBoundKey({
+      targetDeviceId: target,
+      duration: adminDuration,
+      tier: adminTier,
+    });
+    setAdminGenerating(false);
+    if (res.success && res.key) {
+      setAdminGeneratedKey({
+        key: res.key,
+        formattedExpiry: res.formattedExpiry || adminDuration,
+        targetDeviceId: res.targetDeviceId || target,
+      });
+      sfx.win();
+    } else {
+      setAdminGenError(res.error || 'Could not generate key.');
+      sfx.error();
+    }
   };
 
   const recentTape = useMemo(() => drawItems.slice(0, 16), [drawItems]);
@@ -478,7 +527,25 @@ export const JujutsuTerminal: React.FC<JujutsuTerminalProps> = ({
               </div>
             </div>
 
-            <div className="flex items-center gap-1.5 font-mono text-[10px]">
+            <div className="flex flex-wrap items-center gap-1.5 font-mono text-[10px]">
+              {onToggleRecoveryMode && (
+                <button
+                  type="button"
+                  data-testid="recovery-mode-toggle"
+                  aria-pressed={Boolean(recoveryMode)}
+                  onClick={() => {
+                    sfx.click();
+                    onToggleRecoveryMode();
+                  }}
+                  className={`px-2.5 py-1 rounded-lg font-bold border cursor-pointer transition-colors ${
+                    recoveryMode
+                      ? 'bg-rose-500/25 text-rose-200 border-rose-400/70 shadow-[0_0_16px_rgba(244,63,94,0.25)]'
+                      : 'bg-slate-900/90 text-slate-300 border-slate-700 hover:border-rose-400/50 hover:text-rose-200'
+                  }`}
+                >
+                  {recoveryMode ? 'Recovery Mode: ON (Aggressive Shift)' : 'Recovery Mode: OFF'}
+                </button>
+              )}
               <span className="text-slate-400">Signal Mode:</span>
               <button
                 type="button"
@@ -532,6 +599,7 @@ export const JujutsuTerminal: React.FC<JujutsuTerminalProps> = ({
                 decodeKey={decodeKey}
                 isDecodingOverlayActive={isDecoderOpen || Boolean(celebrationResult)}
                 baseStake={baseUnitStake}
+                recoveryMode={recoveryMode}
               />
 
               {/* LIVE OFFICIAL DRAW TAPE (LAST 16 OFFICIAL RESULTS) */}
@@ -594,7 +662,7 @@ export const JujutsuTerminal: React.FC<JujutsuTerminalProps> = ({
                       </span>
                     ) : (
                       <span className="px-2 py-0.5 rounded bg-sky-950 text-sky-300 border border-sky-500/40 text-[10px] font-bold whitespace-nowrap">
-                        28-ALGO QUANT ACTIVE
+                        29-ALGO QUANT ACTIVE
                       </span>
                     )}
                     {onAskGeminiNow && !isGeminiLoading && (
@@ -668,8 +736,8 @@ export const JujutsuTerminal: React.FC<JujutsuTerminalProps> = ({
                   <p className="text-[10px] text-slate-400 leading-relaxed">
                     {geminiInsight?.errorCode === 'QUOTA_COOLDOWN' ||
                     geminiInsight?.errorCode === 'RESOURCE_EXHAUSTED'
-                      ? 'Gemini free daily quota paused — 28-Algo Mirror/Dragon/ZigZag Anti-Bust Oracle + Self-Learning Booster active.'
-                      : '28-Algo Mirror/Dragon/ZigZag Anti-Bust Oracle + Self-Learning Booster synced across 1,099+ rounds.'}
+                      ? 'Gemini free daily quota paused — 32-Algo All-Pattern + Length 3-10 Matrix + Anti-Trap L2/L3 Shield active.'
+                      : '32-Algo All-Pattern + Length 3-10 Matrix + Anti-Trap L2/L3 Shield + Self-Learning Booster synced.'}
                   </p>
                 )}
               </div>
@@ -727,6 +795,16 @@ export const JujutsuTerminal: React.FC<JujutsuTerminalProps> = ({
                 clusterVotes={clusterVotes}
                 className="mb-3.5 shadow-xl"
                 defaultExpanded={false}
+              />
+
+              {/* D3 50-ROUND MARKET VOLATILITY & FREQUENCY VELOCITY HEATMAP */}
+              <MarketVolatilityHeatmap
+                drawItems={drawItems}
+                gameMode={gameMode}
+                dtrAnalysis={dtrAnalysis}
+                backtestSummary={backtestSummary}
+                className="mb-3.5 shadow-xl"
+                defaultExpanded={true}
               />
 
               {/* Upgraded Glassmorphic Live Prediction History Command Card */}
@@ -985,15 +1063,16 @@ export const JujutsuTerminal: React.FC<JujutsuTerminalProps> = ({
               KHELV GAME PENEL · QUANT CORE ARCHITECTURE
             </h2>
             <p className="text-xs text-slate-400 leading-relaxed mb-3">
-              2,560,000+ Consensus Nodes synchronized with 1,099+ historical rounds, 28 mathematical algorithms (Mirror, Dragon &amp; ZigZag Shield), 170,000 real calculations, and unlimited continuous win routing.
+              2,880,000+ Consensus Nodes synchronized with historical rounds, 29 mathematical algorithms (including 4,080 Length 3–10 Size Matrix + Mirror, Dragon &amp; ZigZag Shield), 170,000 real calculations, and unlimited continuous win routing.
             </p>
             <div className="space-y-1.5 text-xs font-mono tabular-nums">
               {[
-                ['Consensus Clusters', '18 Clusters / 2,560,000 Nodes'],
-                ['Backtest Ensemble', '28 Algorithms (Mirror/Dragon/ZigZag Oracle)'],
+                ['Consensus Clusters', '19 Clusters / 2,880,000 Nodes'],
+                ['Backtest Ensemble', '29 Algorithms (Length 3-10 + DTR Shield)'],
+                ['Pattern Matrix', '4,080 Length 3-10 Combos (2,040 Prefixes)'],
                 ['Differentiated Calcs', '170,000 Active (10 Families)'],
                 ['Win Limit Mode', 'UNLIMITED CONTINUOUS'],
-                ['Recovery Shield', 'Under-2/3 & L1-L5 Titanium Shield'],
+                ['Recovery Shield', 'Under-2/3 & Aggressive Recovery Toggle'],
                 ['9X Jackpot Target', 'Empirical Markov Digit Matrix'],
               ].map(([k, v]) => (
                 <div
@@ -1083,6 +1162,117 @@ export const JujutsuTerminal: React.FC<JujutsuTerminalProps> = ({
                 Lock Terminal &amp; Switch Key
               </button>
             </div>
+
+            {licenseSession?.isAdmin && (
+              <div
+                data-testid="admin-hw-key-generator"
+                className="rounded-2xl bg-[#090e1d] border border-amber-500/40 p-4 shadow-xl"
+              >
+                <div className="flex items-center justify-between mb-2">
+                  <h3 className="font-display font-bold text-amber-300 text-sm">
+                    ADMIN HARDWARE-BOUND KEY GENERATOR
+                  </h3>
+                  <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-amber-950 text-amber-300 border border-amber-500/40">
+                    STRICT HW LOCK
+                  </span>
+                </div>
+                <p className="text-[11px] text-slate-400 mb-3">
+                  Mint an encrypted key locked permanently to a single Hardware Device ID with automatic expiration.
+                </p>
+                <form onSubmit={handleGenerateHwKey} className="space-y-2.5 text-xs font-mono">
+                  <div>
+                    <label className="block text-[10px] text-slate-400 uppercase mb-1">
+                      Target Device Hardware ID
+                    </label>
+                    <input
+                      type="text"
+                      data-testid="admin-target-device-input"
+                      value={adminTargetDevice}
+                      onChange={(e) => setAdminTargetDevice(e.target.value)}
+                      placeholder="DEV-XXXX-XXXX-XXXX-XXXX"
+                      className="w-full px-3 py-2 rounded-xl bg-[#050814] border border-slate-800 focus:border-amber-400 outline-none text-white uppercase"
+                    />
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="block text-[10px] text-slate-400 uppercase mb-1">
+                        Validity Duration
+                      </label>
+                      <select
+                        data-testid="admin-duration-select"
+                        value={adminDuration}
+                        onChange={(e) => setAdminDuration(e.target.value as any)}
+                        className="w-full px-2.5 py-2 rounded-xl bg-[#050814] border border-slate-800 text-white outline-none"
+                      >
+                        <option value="5M">5 Minutes</option>
+                        <option value="1H">1 Hour</option>
+                        <option value="1D">1 Day</option>
+                        <option value="7D">7 Days</option>
+                        <option value="30D">30 Days</option>
+                        <option value="LIFETIME">Lifetime</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-[10px] text-slate-400 uppercase mb-1">
+                        Tier
+                      </label>
+                      <select
+                        data-testid="admin-tier-select"
+                        value={adminTier}
+                        onChange={(e) => setAdminTier(e.target.value as any)}
+                        className="w-full px-2.5 py-2 rounded-xl bg-[#050814] border border-slate-800 text-white outline-none"
+                      >
+                        <option value="VIP">VIP</option>
+                        <option value="PREMIUM">PREMIUM</option>
+                        <option value="ENTERPRISE">ENTERPRISE</option>
+                      </select>
+                    </div>
+                  </div>
+                  {adminGenError && (
+                    <div className="p-2 rounded-lg bg-red-950/70 border border-red-500/40 text-red-200 text-[11px]">
+                      {adminGenError}
+                    </div>
+                  )}
+                  <button
+                    type="submit"
+                    data-testid="admin-generate-key-btn"
+                    disabled={adminGenerating}
+                    className="w-full min-h-[40px] py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/60 text-amber-200 font-bold cursor-pointer disabled:opacity-50"
+                  >
+                    {adminGenerating ? 'Minting Key...' : 'Generate Hardware-Bound Key'}
+                  </button>
+                </form>
+                {adminGeneratedKey && (
+                  <div
+                    data-testid="admin-generated-key-output"
+                    className="mt-3 p-3 rounded-xl bg-[#050814] border border-emerald-500/50 space-y-1.5 text-[11px] font-mono"
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="text-emerald-400 font-bold">
+                        Bound to {adminGeneratedKey.targetDeviceId}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          navigator.clipboard.writeText(adminGeneratedKey.key);
+                          setCopiedGeneratedKey(true);
+                          setTimeout(() => setCopiedGeneratedKey(false), 1800);
+                        }}
+                        className="px-2 py-0.5 rounded bg-emerald-950 text-emerald-300 border border-emerald-500/40 cursor-pointer"
+                      >
+                        {copiedGeneratedKey ? 'Copied' : 'Copy Key'}
+                      </button>
+                    </div>
+                    <div className="text-white font-bold break-all select-all">
+                      {adminGeneratedKey.key}
+                    </div>
+                    <div className="text-slate-400">
+                      Expires: {adminGeneratedKey.formattedExpiry}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         </main>
       )}

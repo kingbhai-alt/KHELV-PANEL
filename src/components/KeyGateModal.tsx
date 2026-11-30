@@ -26,6 +26,12 @@ export const KeyGateModal: React.FC<KeyGateModalProps> = ({
   const [copiedHw, setCopiedHw] = useState(false);
 
   useEffect(() => {
+    if (initialError) {
+      setErrorMsg(initialError);
+    }
+  }, [initialError]);
+
+  useEffect(() => {
     getDeviceFingerprint().then((info) => {
       setDeviceInfo(info);
     });
@@ -110,7 +116,7 @@ export const KeyGateModal: React.FC<KeyGateModalProps> = ({
               </span>
             </div>
             <p className="text-xs text-slate-400 mt-0.5 font-mono">
-              1,099+ History Backtest · 28 Algos · Unlimited Continuous Wins
+              29 Algos · 4,080 Length 3–10 Matrix · Hardware-Bound Access
             </p>
           </div>
         </div>

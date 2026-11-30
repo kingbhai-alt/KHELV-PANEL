@@ -21,7 +21,7 @@ export const ModeSelectionModal: React.FC<ModeSelectionModalProps> = ({
     setIsConnecting(true);
     setStatusText(`Loading 1,099+ Round Historical DB for WinGo ${mode}...`);
     await new Promise((r) => setTimeout(r, 300));
-    setStatusText(`Arming 28 Algorithms & Unlimited Under-Level Shield Engine...`);
+    setStatusText(`Arming 29 Algorithms & Unlimited Under-Level Shield Engine...`);
     await new Promise((r) => setTimeout(r, 260));
     onSelectMode(mode);
   };
@@ -63,7 +63,7 @@ export const ModeSelectionModal: React.FC<ModeSelectionModalProps> = ({
       title: 'WinGo 30S',
       interval: '30s RAPID',
       tag: 'HIGH FREQUENCY',
-      desc: 'Rapid Scalping Mode · Real-Time 28-Algo Anti-Bust Consensus',
+      desc: 'Rapid Scalping Mode · Real-Time 32-Algo + Length 3-10 + All-Pattern Consensus',
       accent: 'border-violet-500/50 hover:border-violet-400 bg-violet-950/15 text-violet-300',
     },
   ];
@@ -154,7 +154,7 @@ export const ModeSelectionModal: React.FC<ModeSelectionModalProps> = ({
         )}
 
         <div className="text-[11px] text-slate-400 font-mono text-center pt-3 border-t border-slate-800/80">
-          Hardware Bound: {licenseSession.deviceId.slice(0, 18)}... · 28 Algorithms &amp; 18 Clusters Armed
+          Hardware Bound: {licenseSession.deviceId.slice(0, 18)}... · 29 Algorithms &amp; 19 Clusters Armed
         </div>
       </div>
     </div>

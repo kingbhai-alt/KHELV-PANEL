@@ -6,6 +6,13 @@
  * Prefix-Tree + Markov-2 + Chi-Square L2/L3 Recovery & Consensus Entry Gating.
  */
 
+import {
+  ALL_LENGTH_3_TO_10_PREFIX_COUNT,
+  evaluateAllGamePatternArchetypes,
+  evaluateLength3To10PatternMatrix,
+  Pattern3To10Analysis,
+} from './patternCombinationEngine';
+
 export type SizeLabel = 'BIG' | 'SMALL';
 
 export type EntrySignalTier = 'SURESHOT_LOCK' | 'STRONG_ENTRY' | 'WAIT_OPTIONAL';
@@ -80,6 +87,8 @@ export interface BacktestSummary {
   strategyRankings: StrategyBacktestStat[];
   digitProbabilities: Array<{ digit: number; probability: number; hits: number }>;
   windowAnalytics: WindowBlockStat[];
+  patternMatrix3To10?: Pattern3To10Analysis;
+  recoveryModeActive?: boolean;
 }
 
 function digitalRootLocal(n: number): number {
@@ -192,10 +201,19 @@ function evaluateMethodsOnSlice(
     s0 === s1 && s1 === s2 ? s0 : s0 === s1 ? s0 : flip(s0);
 
   let doublePairVote: SizeLabel = user3WayVote;
-  if (n >= 4 && s0 !== s1 && s1 === s2 && s2 === s3) {
+  const s4Early = histSizesDesc[4] || s3;
+  if (n >= 5 && s0 === s1 && s1 !== s2 && s2 !== s3 && s3 === s4Early) {
+    // 2-1-2 Wing Mirror (AA-B-AA -> A, empirical 60.0%)
+    doublePairVote = s0;
+  } else if (n >= 4 && s0 !== s1 && s1 === s2 && s2 === s3) {
+    // 1-Cut Snap-Back after >=3 Dragon (empirical 54.1%)
     doublePairVote = s1;
-  } else if (n >= 4 && s0 === s1 && s2 === s3 && s0 !== s2) {
-    doublePairVote = s2;
+  } else if (n >= 5 && s0 === s1 && s1 !== s2 && s2 === s3 && s3 !== s4Early) {
+    // Double-Pair AA-BB continuation (empirical 51.7%)
+    doublePairVote = s0;
+  } else if (n >= 5 && s0 !== s1 && s1 === s2 && s2 !== s3 && s3 !== s4Early) {
+    // 1-2-1 Envelope (A-BB-A -> B, empirical 53.0%)
+    doublePairVote = s1;
   } else if (n >= 2 && s0 === s1) {
     doublePairVote = flip(s0);
   }
@@ -230,7 +248,7 @@ function evaluateMethodsOnSlice(
     emaSlow = alphaSlow * signal + (1 - alphaSlow) * emaSlow;
   }
   const emaMomentumVote: SizeLabel =
-    Math.abs(emaFast) > 0.72
+    Math.abs(emaFast) > 0.90
       ? emaFast > 0
         ? 'SMALL'
         : 'BIG'
@@ -246,11 +264,12 @@ function evaluateMethodsOnSlice(
 
   // Unified Single-Pass 1,500-Round Deep Empirical Scanner:
   // Computes Markov-2, Prefix-3, Conditional Streak Switcher, Digit-Context, 4-Gram Meta,
-  // VMM-4, Digit-Gap Renewal Hazard, and Adaptive Kalman Digit-Delta Fusion in ONE cache-friendly pass.
+  // VMM-4, Digit-Gap Renewal Hazard, Joint Pair+Mod3 Bayes, and Adaptive Kalman Digit-Delta Fusion.
   const d0 = histNumsDesc[0] ?? 0;
   const d1 = histNumsDesc[1] ?? d0;
   const curDeltaSign = d0 > d1 ? 1 : d0 < d1 ? -1 : 0;
   const d0Mod5 = d0 % 5;
+  const d0Mod3 = Math.abs(d0) % 3;
 
   let markovBig = 0, markovSmall = 0;
   let p3Big = 0, p3Small = 0;
@@ -260,6 +279,8 @@ function evaluateMethodsOnSlice(
   let c4B = 0, c4S = 0, c3B = 0, c3S = 0, c2B = 0, c2S = 0, c1B = 0, c1S = 0;
   let gapBig = 0, gapSmall = 0;
   let kalmanBig = 0, kalmanSmall = 0;
+  let mod3B = 0, mod3S = 0;
+  let pairDigModB = 0, pairDigModS = 0;
 
   const scanLimit = Math.min(n - 1, 2200);
   let ctw0B = 1.0, ctw0S = 1.0;
@@ -314,6 +335,14 @@ function evaluateMethodsOnSlice(
           if (nextIsBig) gapBig += 0.35 * recGap;
           else gapSmall += 0.35 * recGap;
         }
+        if (di === d0 && di1 === d1) {
+          if (nextIsBig) pairDigModB += 2.6 * recGap;
+          else pairDigModS += 2.6 * recGap;
+        }
+      }
+      if (i < 600 && (Math.abs(di) % 3) === d0Mod3 && si === s0) {
+        if (nextIsBig) mod3B += decay990;
+        else mod3S += decay990;
       }
 
       // Kalman Digit-Delta & Mixed (d0, s1, s2) transition with fast decay across all 1,500 rounds
@@ -601,19 +630,25 @@ function evaluateMethodsOnSlice(
       ? hazardRatio >= 0
         ? s0
         : flip(s0)
-      : chiZ12 >= 0.55
+      : currentRunLen === 3 || currentRunLen >= 7
+      ? s0
+      : chiZ12 >= 0.65
       ? 'SMALL'
-      : chiZ12 <= -0.55
+      : chiZ12 <= -0.65
       ? 'BIG'
       : ctwHierarchicalVote;
 
   // 27. Mirror & Palindrome Symmetry Oracle (AA-B-AA, A-BB-A, AA-BB, ABC-CBA)
   const s4 = histSizesDesc[4] || s3;
   const s5 = histSizesDesc[5] || s4;
-  const isMirror5 = n >= 5 && s0 === s1 && s1 !== s2 && s2 !== s3 && s3 === s4; // AA-B-AA (empirical 61.8% same)
+  const s6 = histSizesDesc[6] || s5;
+  const isMirror5 = n >= 5 && s0 === s1 && s1 !== s2 && s2 !== s3 && s3 === s4; // AA-B-AA (empirical 60.0%)
   const isMirror4 = n >= 4 && s0 !== s1 && s1 === s2 && s2 !== s3; // A-BB-A
   const isMirrorPair = n >= 4 && s0 === s1 && s1 !== s2 && s2 === s3; // AA-BB
   const isMirror6 = n >= 6 && s0 === s5 && s1 === s4 && s2 === s3 && !(s0 === s1 && s1 === s2);
+  const isOneCutAfterDragon = n >= 4 && s0 !== s1 && s1 === s2 && s2 === s3; // BBB-S (54.1% snap back to B)
+  const isThreeOneThree = n >= 7 && s0 === s1 && s1 === s2 && s2 !== s3 && s3 !== s4 && s4 === s5 && s5 === s6;
+  const isStep123 = n >= 6 && s0 === s1 && s1 === s2 && s2 !== s3 && s3 === s4 && s4 !== s5;
 
   let mir5Same = 1.0, mir5Opp = 1.0;
   let mir4Same = 1.0, mir4Opp = 1.0;
@@ -637,39 +672,69 @@ function evaluateMethodsOnSlice(
   let mirrorPalindromeVote: SizeLabel = digitHazardVote;
   if (isMirror5) {
     mirrorPalindromeVote = mir5Same >= mir5Opp ? s0 : flip(s0);
+  } else if (isThreeOneThree) {
+    mirrorPalindromeVote = s0;
   } else if (isMirror6) {
-    mirrorPalindromeVote = flip(s0);
+    mirrorPalindromeVote = s0;
   } else if (isMirrorPair) {
-    mirrorPalindromeVote = s2; // BB-SS -> bounce or mirror next pair start
+    mirrorPalindromeVote = s0; // BB-SS -> 51.7% continue current pair
   } else if (isMirror4) {
     mirrorPalindromeVote = mir4Same >= mir4Opp ? s0 : flip(s0);
   } else {
     mirrorPalindromeVote = ctwHierarchicalVote;
   }
 
-  // 28. Critical Dragon, Mirror & ZigZag Regime Shield
-  // Uses exact empirical regime survival: 2x pair continuation, 3x cut vs 4x+ dragon ride, 4x+ zigzag continuation, + digit skew
+  // 28. Critical Dragon, Mirror & ZigZag Regime Shield (Empirically Calibrated — No Blind Streak-3 Traps)
   let criticalShieldVote: SizeLabel = digitHazardVote;
   if (isMirror5) {
-    criticalShieldVote = mirrorPalindromeVote;
+    criticalShieldVote = s0; // 60.0%
+  } else if (isOneCutAfterDragon) {
+    criticalShieldVote = s1; // 54.1% snap back to Dragon side
   } else if (currentRunLen === 2) {
-    // 2x Pair empirically extends ~53.8% unless strong digit cut skew disagrees
-    criticalShieldVote = Math.abs(gapBig - gapSmall) >= 2.2 ? digitHazardVote : s0;
+    criticalShieldVote = Math.abs(gapBig - gapSmall) >= 2.2 ? digitHazardVote : flip(s0);
   } else if (currentRunLen === 3) {
-    // 3x run empirically cuts ~53.2% unless local 10 rounds are strongly persistent
+    // 3x run empirically continues 52.72%! Only cut if extreme digit exhaustion strongly disagrees
     let cont10 = 0;
     for (let k = 0; k < Math.min(10, n - 1); k++) {
       if (histSizesDesc[k] === histSizesDesc[k + 1]) cont10++;
     }
-    criticalShieldVote = cont10 >= 6 ? s0 : Math.abs(gapBig - gapSmall) >= 2.0 ? digitHazardVote : flip(s0);
+    criticalShieldVote = cont10 >= 4 ? s0 : Math.abs(gapBig - gapSmall) >= 2.6 ? digitHazardVote : s0;
   } else if (currentRunLen >= 4) {
-    criticalShieldVote = runLengthHazardVote;
+    if (currentRunLen === 5 || currentRunLen === 6) {
+      criticalShieldVote = Math.abs(hazardRatio) >= 0.08 ? runLengthHazardVote : flip(s0);
+    } else {
+      criticalShieldVote = s0; // 4x or 7x+ ride
+    }
   } else if (s0 !== s1 && s1 !== s2 && s2 !== s3) {
-    // 4+ ZigZag alternation empirically continues ~54.4%
+    // 4+ ZigZag alternation empirically continues ~52.2-54.4%
     criticalShieldVote = Math.abs(gapBig - gapSmall) >= 2.5 ? digitHazardVote : flip(s0);
   } else {
     criticalShieldVote = Math.abs(gapBig - gapSmall) >= 1.2 ? digitHazardVote : ctwHierarchicalVote;
   }
+
+  // 30. All-Pattern Structural Archetype Oracle (Zero-Alloc Fast Structural Evaluator)
+  let archB = 0, archS = 0;
+  const addArch = (v: SizeLabel, w: number) => { if (v === 'BIG') archB += w; else archS += w; };
+  if (isMirror5) addArch(s0, 2.55); // 2-1-2
+  if (isOneCutAfterDragon) addArch(s1, 1.95); // 1-Cut
+  if (isThreeOneThree) addArch(s0, 1.85); // 3-1-3
+  if (n >= 5 && s0 !== s1 && s1 === s2 && s2 !== s3 && s3 !== s4) addArch(s1, 1.45); // 1-2-1
+  if (isMirrorPair && s3 !== s4) addArch(s0, 1.15); // AA-BB
+  if (isStep123) addArch(s3, 1.25); // 1-2-3 Step
+  if (isMirror6) addArch(s0, 1.1);
+  if (currentRunLen === 3) addArch(s0, 1.65);
+  else if (currentRunLen === 4) addArch(s0, 1.15);
+  else if (currentRunLen === 5 || currentRunLen === 6) addArch(flip(s0), 1.45);
+  else if (currentRunLen >= 7) addArch(s0, 1.5);
+  else if (currentRunLen === 2) addArch(flip(s0), 0.75);
+  if (s0 !== s1 && s1 !== s2) addArch(flip(s0), 1.05);
+  if (Math.abs(gapBig - gapSmall) >= 0.8) addArch(gapBig >= gapSmall ? 'BIG' : 'SMALL', 0.9);
+  const allPatternArchetypeVote: SizeLabel = archB >= archS ? 'BIG' : 'SMALL';
+
+  // 31. Joint 2-Digit Pair + Mod-3 + Parity Bayesian Matrix
+  const dPairScore = (pairDigModB - pairDigModS) * 1.4 + (mod3B - mod3S) * 0.45 + (kalmanBig - kalmanSmall) * 0.55;
+  const digitPairMod3Vote: SizeLabel =
+    Math.abs(dPairScore) >= 0.25 ? (dPairScore >= 0 ? 'BIG' : 'SMALL') : digitHazardVote;
 
   // Classify causal regime bucket
   const regimeBucket: 'DRAGON_3+' | 'ZIGZAG_3+' | 'DOUBLE_PAIR' | 'CHOPPY' =
@@ -683,18 +748,21 @@ function evaluateMethodsOnSlice(
 
   const hasStrongPatternEdge =
     isMirror5 ||
-    currentRunLen >= 4 ||
+    isOneCutAfterDragon ||
+    currentRunLen >= 3 ||
     (s0 !== s1 && s1 !== s2 && s2 !== s3) ||
     Math.abs(gapBig - gapSmall) >= 2.2;
 
   // 19. Adaptive Quant Super-Consensus
   const quantVotes: Array<{ vote: SizeLabel; weight: number }> = [
-    { vote: criticalShieldVote, weight: 1.58 },
+    { vote: allPatternArchetypeVote, weight: 1.66 },
+    { vote: criticalShieldVote, weight: 1.60 },
     { vote: digitHazardVote, weight: 1.55 },
+    { vote: digitPairMod3Vote, weight: 1.54 },
     { vote: ctwHierarchicalVote, weight: 1.52 },
     { vote: runLengthHazardVote, weight: 1.50 },
     { vote: kalmanFusionVote, weight: 1.48 },
-    { vote: mirrorPalindromeVote, weight: isMirror5 ? 1.65 : 1.32 },
+    { vote: mirrorPalindromeVote, weight: isMirror5 ? 1.68 : 1.32 },
     { vote: digitPairSpectralVote, weight: 1.46 },
     { vote: vmmVote, weight: 1.42 },
     { vote: naiveBayesVote, weight: 1.35 },
@@ -712,8 +780,10 @@ function evaluateMethodsOnSlice(
   const mwuHedgeBaseVote: SizeLabel = qBig >= qSmall ? 'BIG' : 'SMALL';
 
   const topCausalVotes: SizeLabel[] = [
+    allPatternArchetypeVote,
     criticalShieldVote,
     digitHazardVote,
+    digitPairMod3Vote,
     ctwHierarchicalVote,
     runLengthHazardVote,
     mirrorPalindromeVote,
@@ -753,9 +823,12 @@ function evaluateMethodsOnSlice(
       RUN_LENGTH_HAZARD_EQUILIBRIUM: runLengthHazardVote,
       MIRROR_PALINDROME_ORACLE: mirrorPalindromeVote,
       CRITICAL_DRAGON_ZIGZAG_SHIELD: criticalShieldVote,
+      ALL_PATTERN_ARCHETYPE_ORACLE: allPatternArchetypeVote,
+      DIGIT_PAIR_MOD3_BAYES: digitPairMod3Vote,
       ROLLING_REGIME_BANDIT: mwuHedgeBaseVote,
       REGIME_CONDITIONAL_U2_ORACLE: criticalShieldVote,
       ANTI_BUST_SPECIALIST_ORACLE: ctwHierarchicalVote,
+      ANTI_TRAP_RECOVERY_SHIELD: allPatternArchetypeVote,
     },
     treeMargin: Math.max(Math.abs(p3Big - p3Small), Math.round(Math.abs(digCtxBig - digCtxSmall))),
     markovMargin: Math.abs(markovBig - markovSmall),
@@ -912,6 +985,26 @@ const STRATEGY_META: Array<{ id: string; name: string; desc: string }> = [
     name: 'Anti-Bust L1-L5 Specialist Oracle',
     desc: 'Orthogonal Under-Level recovery shield routing L1-L5 across 27 causal specialists',
   },
+  {
+    id: 'EXHAUSTIVE_PATTERN_3_10_MATRIX',
+    name: 'Length 3-10 Adaptive Pattern Matrix',
+    desc: 'Causal all-4,080 binary size combinations (SSS..BBBBBBBBBB -> B/S) with L1-L3 recovery smoothing',
+  },
+  {
+    id: 'ALL_PATTERN_ARCHETYPE_ORACLE',
+    name: 'All-Pattern Structural Archetype Oracle',
+    desc: 'Combines 2-1-2 Wing, 1-Cut Dragon Snap, 1-2-1, 1-2-3 Step, 3-1-3 Mirror, AA-BB & Dragon/ZigZag survival',
+  },
+  {
+    id: 'DIGIT_PAIR_MOD3_BAYES',
+    name: 'Joint 2-Digit & Mod-3 Bayes Matrix',
+    desc: 'Causal two-digit transition density + Mod-3 parity residue + Kalman delta fusion',
+  },
+  {
+    id: 'ANTI_TRAP_RECOVERY_SHIELD',
+    name: 'Anti-Trap L2/L3 Streak-Breaker Oracle',
+    desc: 'Cycle-aware loss-breaker preventing multi-level anti-Dragon traps & locking L2-L3 trend wins',
+  },
 ];
 
 function buildDbFeedbackProfile(pastDbPredictions: DbPredictionFeedback[]) {
@@ -951,12 +1044,20 @@ function buildDbFeedbackProfile(pastDbPredictions: DbPredictionFeedback[]) {
   }
 
   const dbWinRate = total > 0 ? Math.round((wins / total) * 100) : 0;
+  const latestResolved = resolved[0];
+  const lastResolvedMissSide: SizeLabel | null =
+    latestResolved &&
+    latestResolved.outcome === 'LOSS' &&
+    (latestResolved.predictedSize === 'BIG' || latestResolved.predictedSize === 'SMALL')
+      ? (latestResolved.predictedSize as SizeLabel)
+      : null;
 
   return {
     resolvedCount: resolved.length,
     dbWinRate,
     strategyBonus,
     digitHitBonus,
+    lastResolvedMissSide,
   };
 }
 
@@ -970,7 +1071,8 @@ export function runFull500RoundBacktest(
   periodListDesc: string[] = [],
   currentLevel: number = 1,
   isK3: boolean = false,
-  pastDbPredictions: DbPredictionFeedback[] = []
+  pastDbPredictions: DbPredictionFeedback[] = [],
+  recoveryMode: boolean = false
 ): BacktestSummary {
   const startMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
 
@@ -1063,12 +1165,16 @@ export function runFull500RoundBacktest(
       m.id !== 'EXPONENTIAL_MWU_HEDGE' &&
       m.id !== 'ROLLING_REGIME_BANDIT' &&
       m.id !== 'REGIME_CONDITIONAL_U2_ORACLE' &&
-      m.id !== 'ANTI_BUST_SPECIALIST_ORACLE'
+      m.id !== 'ANTI_BUST_SPECIALIST_ORACLE' &&
+      m.id !== 'ANTI_TRAP_RECOVERY_SHIELD'
   ).map((m) => m.id);
 
   const initialPriors: Record<string, number> = {
+    ALL_PATTERN_ARCHETYPE_ORACLE: 2.35,
+    EXHAUSTIVE_PATTERN_3_10_MATRIX: 2.25,
+    DIGIT_PAIR_MOD3_BAYES: 2.16,
     DIGIT_GAP_SURVIVAL_HAZARD: 2.15,
-    CRITICAL_DRAGON_ZIGZAG_SHIELD: 2.10,
+    CRITICAL_DRAGON_ZIGZAG_SHIELD: 2.12,
     MIRROR_PALINDROME_ORACLE: 2.02,
     CTW_HIERARCHICAL_BAYES: 2.0,
     RUN_LENGTH_HAZARD_EQUILIBRIUM: 1.95,
@@ -1078,13 +1184,87 @@ export function runFull500RoundBacktest(
     VARIABLE_ORDER_MARKOV_4: 1.72,
     MARKOV_2ND_ORDER: 1.62,
     CONDITIONAL_L2L3_SWITCHER: 1.58,
-    DRAGON_MOMENTUM: 1.48,
+    DRAGON_MOMENTUM: 1.52,
     EMPIRICAL_DIGIT_CONTEXT: 1.48,
     TRANSITION_ENTROPY_MIN: 1.42,
     USER_3WAY_ROOT: 1.32,
     CHI_SQUARE_IMBALANCE: 1.28,
     NAIVE_BAYES_FEATURE_CLASSIFIER: 1.22,
   };
+
+  // Causal O(1)-per-round bitmask accumulator for Length 3..10 size transitions (2,040 prefixes)
+  const MATRIX_OFFSETS: Record<number, number> = {
+    3: 0, 4: 8, 5: 24, 6: 56, 7: 120, 8: 248, 9: 504, 10: 1016,
+  };
+  const MATRIX_WEIGHTS: Record<number, number> = {
+    3: 1.0, 4: 1.25, 5: 1.55, 6: 1.85, 7: 2.05, 8: 2.2, 9: 2.3, 10: 2.4,
+  };
+  const causalMatrixBig = new Float64Array(ALL_LENGTH_3_TO_10_PREFIX_COUNT);
+  const causalMatrixSmall = new Float64Array(ALL_LENGTH_3_TO_10_PREFIX_COUNT);
+
+  const pushCausalTransition = (targetIdx: number) => {
+    const tSize = sizesDesc[targetIdx];
+    let mask = 0;
+    const maxK = Math.min(10, totalAvailable - 1 - targetIdx);
+    for (let k = 1; k <= maxK; k++) {
+      const bit = sizesDesc[targetIdx + k] === 'BIG' ? 1 : 0;
+      mask |= bit << (k - 1);
+      if (k >= 3) {
+        const slot = MATRIX_OFFSETS[k] + mask;
+        if (tSize === 'BIG') causalMatrixBig[slot] += 1;
+        else causalMatrixSmall[slot] += 1;
+      }
+    }
+  };
+
+  const queryCausalMatrixVote = (prefixStartIdx: number, activeRecovery: boolean): SizeLabel => {
+    const avail = totalAvailable - prefixStartIdx;
+    let prevProb = 0.5;
+    let wB = 0;
+    let wS = 0;
+    for (let k = 3; k <= 10; k++) {
+      if (avail < k) break;
+      let mask = 0;
+      for (let i = k - 1; i >= 0; i--) {
+        mask = (mask << 1) | (sizesDesc[prefixStartIdx + i] === 'BIG' ? 1 : 0);
+      }
+      const slot = MATRIX_OFFSETS[k] + mask;
+      const b = causalMatrixBig[slot];
+      const s = causalMatrixSmall[slot];
+      const tot = b + s;
+      const priorStrength = k <= 5 ? 2.5 : k <= 7 ? 3.5 : 4.5;
+      const prob = (b + prevProb * priorStrength) / (tot + priorStrength);
+      prevProb = prob;
+      const edge = Math.abs(prob - 0.5) * 2;
+      const rel = Math.min(1, tot / (k <= 4 ? 16 : k <= 6 ? 8 : 4));
+      const lw = MATRIX_WEIGHTS[k] * (0.4 + 0.6 * rel);
+      if (prob >= 0.5) wB += lw * (0.5 + edge * 1.4);
+      else wS += lw * (0.5 + edge * 1.4);
+    }
+    if (activeRecovery && avail >= 4) {
+      const p0 = sizesDesc[prefixStartIdx];
+      let streak = 1;
+      for (let i = 1; i < Math.min(avail, 8); i++) {
+        if (sizesDesc[prefixStartIdx + i] === p0) streak++;
+        else break;
+      }
+      if (streak === 3 || streak === 4) {
+        // Empirical 3x-4x trend continuation (never fight a 3x Dragon blindly)
+        if (p0 === 'BIG') wB += 1.65;
+        else wS += 1.65;
+      } else if (avail >= 4 && p0 !== sizesDesc[prefixStartIdx + 1] && sizesDesc[prefixStartIdx + 1] !== sizesDesc[prefixStartIdx + 2]) {
+        if (p0 === 'BIG') wS += 1.3;
+        else wB += 1.3;
+      }
+    }
+    return wB >= wS ? 'BIG' : 'SMALL';
+  };
+
+  // Seed warmup window into causal Length 3-10 matrix before chronological simulation starts
+  const oldestTestIdxWarmup = totalAvailable - 1 - warmup;
+  for (let wIdx = totalAvailable - 2; wIdx > oldestTestIdxWarmup; wIdx--) {
+    pushCausalTransition(wIdx);
+  }
 
   const mwuWeights: Record<string, number> = {};
   for (const id of baseSpecialistIds) {
@@ -1202,6 +1382,21 @@ export function runFull500RoundBacktest(
         else if (st.curWinStreak >= 2) sc += 2.4;
       }
 
+      if (recoveryMode || level >= 2) {
+        if (
+          id === 'ANTI_TRAP_RECOVERY_SHIELD' ||
+          id === 'ALL_PATTERN_ARCHETYPE_ORACLE' ||
+          id === 'EXHAUSTIVE_PATTERN_3_10_MATRIX' ||
+          id === 'CRITICAL_DRAGON_ZIGZAG_SHIELD' ||
+          id === 'REGIME_CONDITIONAL_U2_ORACLE' ||
+          id === 'DIGIT_PAIR_MOD3_BAYES' ||
+          id === 'RUN_LENGTH_HAZARD_EQUILIBRIUM' ||
+          id === 'MIRROR_PALINDROME_ORACLE'
+        ) {
+          sc += recoveryMode ? 9.0 : 4.0;
+        }
+      }
+
       scored.push({ id, score: sc, vote: votes[id] });
     }
 
@@ -1217,6 +1412,46 @@ export function runFull500RoundBacktest(
     return bigW >= smallW ? 'BIG' : 'SMALL';
   };
 
+  // Anti-Trap Streak-Breaker Compute Helper:
+  // At L2/L3+, detects if previous call lost fading an active >=2 streak or opposing a ZigZag wave,
+  // and snaps onto trend / majority consensus so 4-5 level anti-Dragon losses are broken cleanly.
+  const computeAntiTrapShieldVote = (
+    sliceSizes: SizeLabel[],
+    votes: Record<string, SizeLabel>,
+    level: number,
+    prevPred: SizeLabel | null
+  ): SizeLabel => {
+    const sA = sliceSizes[0] || 'BIG';
+    const sB = sliceSizes[1] || sA;
+    let streak = 1;
+    for (let k = 1; k < Math.min(sliceSizes.length, 10); k++) {
+      if (sliceSizes[k] === sA) streak++;
+      else break;
+    }
+    let alt = 1;
+    for (let k = 1; k < Math.min(sliceSizes.length, 10); k++) {
+      if (sliceSizes[k] !== sliceSizes[k - 1]) alt++;
+      else break;
+    }
+    if (level >= 2 && streak >= 2 && prevPred && prevPred !== sA) {
+      return sA; // Anti-stubbornness pivot: align with active Dragon/Pair streak!
+    }
+    if (level >= 3) {
+      let b8 = 0;
+      const win8 = Math.min(8, sliceSizes.length);
+      for (let k = 0; k < win8; k++) if (sliceSizes[k] === 'BIG') b8++;
+      if (streak >= 3) return sA;
+      if (alt >= 3) return flip(sA);
+      return b8 >= win8 / 2 ? 'BIG' : 'SMALL';
+    }
+    if (level === 2) {
+      if (streak === 3) return sA;
+      if (alt >= 3) return flip(sA);
+      return votes.ALL_PATTERN_ARCHETYPE_ORACLE || sA;
+    }
+    return votes.ALL_PATTERN_ARCHETYPE_ORACLE || sA;
+  };
+
   const computeCausalLevelVote = (
     votes: Record<string, SizeLabel>,
     level: 1 | 2 | 3 | 4 | 5
@@ -1226,6 +1461,8 @@ export function runFull500RoundBacktest(
 
   // Track round-by-round cascade outcomes chronologically for windowAnalytics
   const cascadeRoundWinsChron: Array<{ idx: number; won: boolean; actualSize: SizeLabel }> = [];
+  let antiTrapPrevPred: SizeLabel | null = null;
+  let oraclePrevPred: SizeLabel | null = null;
 
   const oldestTestIdx = totalAvailable - 1 - warmup;
   for (let idx = oldestTestIdx; idx >= 0; idx--) {
@@ -1236,17 +1473,39 @@ export function runFull500RoundBacktest(
 
     const evalRes = evaluateMethodsOnSlice(pStr, sliceNumsDesc, sliceSizesDesc);
     const votes = { ...evalRes.votes };
+    votes.EXHAUSTIVE_PATTERN_3_10_MATRIX = queryCausalMatrixVote(idx + 1, recoveryMode);
     const banditVote = computeRollingBanditVote(votes);
     votes.ROLLING_REGIME_BANDIT = banditVote;
     const regimeU2Vote = computeRegimeU2Vote(votes, evalRes.regimeBucket);
     votes.REGIME_CONDITIONAL_U2_ORACLE = regimeU2Vote;
     const hedgeVote = computeCausalLevelVote(votes, 1);
     votes.EXPONENTIAL_MWU_HEDGE = hedgeVote;
+
+    const antiTrapSt = statsMap.ANTI_TRAP_RECOVERY_SHIELD;
+    const antiTrapSimVote = computeAntiTrapShieldVote(
+      sliceSizesDesc,
+      votes,
+      antiTrapSt.simLevel,
+      antiTrapPrevPred
+    );
+    votes.ANTI_TRAP_RECOVERY_SHIELD = antiTrapSimVote;
+
     const oracleL1Vote = computeAntiBustOracleVote(votes, 1);
-    const oracleL2Vote = computeAntiBustOracleVote(votes, 2);
-    const oracleL3Vote = computeAntiBustOracleVote(votes, 3);
-    const oracleL4Vote = computeAntiBustOracleVote(votes, 4);
-    const oracleL5Vote = computeAntiBustOracleVote(votes, 5);
+    const oracleL2VoteRaw = computeAntiBustOracleVote(votes, 2);
+    const oracleL3VoteRaw = computeAntiBustOracleVote(votes, 3);
+    const oracleL2Vote: SizeLabel =
+      oraclePrevPred !== null &&
+      sliceSizesDesc.length >= 2 &&
+      sliceSizesDesc[0] === sliceSizesDesc[1] &&
+      oraclePrevPred !== sliceSizesDesc[0]
+        ? sliceSizesDesc[0]
+        : oracleL2VoteRaw;
+    const oracleL3Vote: SizeLabel =
+      sliceSizesDesc.length >= 3 &&
+      sliceSizesDesc[0] === sliceSizesDesc[1] &&
+      sliceSizesDesc[1] === sliceSizesDesc[2]
+        ? sliceSizesDesc[0]
+        : oracleL3VoteRaw;
     votes.ANTI_BUST_SPECIALIST_ORACLE = oracleL1Vote;
 
     const isRecent50 = idx < 50;
@@ -1257,6 +1516,8 @@ export function runFull500RoundBacktest(
         : cascadeStats.simLevel === 2
         ? oracleL2Vote
         : oracleL3Vote;
+    oraclePrevPred = cascadeVote;
+    antiTrapPrevPred = antiTrapSimVote;
 
     // High-Confidence Sureshot Lock Entry Check (>=4/5 Consensus or Verified Pattern Edge)
     const isStrongL1 = evalRes.top5AgreeCount >= 4 || evalRes.hasStrongPatternEdge;
@@ -1400,21 +1661,62 @@ export function runFull500RoundBacktest(
         cascadeStats.simLevel5 = (cascadeStats.simLevel5 + 1) as 2 | 3 | 4 | 5;
       }
     }
+
+    // Feed newly completed round into causal Length 3-10 matrix for strictly future rounds
+    pushCausalTransition(idx);
   }
 
-  // Evaluate upcoming target period on FULL dataset
+  // Evaluate upcoming target period on FULL dataset + Exhaustive Length 3..10 Pattern Matrix (4,080 Transitions)
+  const patternMatrix3To10 = evaluateLength3To10PatternMatrix(sizesDesc, currentLevel, recoveryMode);
+  const allPatternEval = evaluateAllGamePatternArchetypes(
+    sizesDesc,
+    rawIntsDesc,
+    currentLevel,
+    recoveryMode,
+    dbProfile.lastResolvedMissSide
+  );
   const upcomingEval = evaluateMethodsOnSlice(targetPeriod, rawIntsDesc, sizesDesc);
   const upcomingVotes = { ...upcomingEval.votes };
+  upcomingVotes.EXHAUSTIVE_PATTERN_3_10_MATRIX = patternMatrix3To10.recommendedSize;
+  upcomingVotes.ALL_PATTERN_ARCHETYPE_ORACLE = allPatternEval.recommendedSize;
   upcomingVotes.ROLLING_REGIME_BANDIT = computeRollingBanditVote(upcomingVotes);
   upcomingVotes.REGIME_CONDITIONAL_U2_ORACLE = computeRegimeU2Vote(
     upcomingVotes,
     upcomingEval.regimeBucket
   );
   upcomingVotes.EXPONENTIAL_MWU_HEDGE = computeCausalLevelVote(upcomingVotes, 1);
-  const upcomingL2HedgeVote = computeAntiBustOracleVote(upcomingVotes, 2);
-  const upcomingL3HedgeVote = computeAntiBustOracleVote(upcomingVotes, 3);
-  const upcomingL4HedgeVote = computeAntiBustOracleVote(upcomingVotes, 4);
-  const upcomingL5HedgeVote = computeAntiBustOracleVote(upcomingVotes, 5);
+
+  const upcomingAntiTrapL2 = computeAntiTrapShieldVote(
+    sizesDesc,
+    upcomingVotes,
+    2,
+    dbProfile.lastResolvedMissSide
+  );
+  const upcomingAntiTrapL3 = computeAntiTrapShieldVote(
+    sizesDesc,
+    upcomingVotes,
+    3,
+    dbProfile.lastResolvedMissSide
+  );
+  upcomingVotes.ANTI_TRAP_RECOVERY_SHIELD =
+    currentLevel >= 3
+      ? upcomingAntiTrapL3
+      : currentLevel === 2
+      ? upcomingAntiTrapL2
+      : allPatternEval.recommendedSize;
+
+  const upcomingL2HedgeVote =
+    allPatternEval.streakLen >= 2 &&
+    dbProfile.lastResolvedMissSide &&
+    dbProfile.lastResolvedMissSide !== sizesDesc[0]
+      ? sizesDesc[0]
+      : computeAntiBustOracleVote(upcomingVotes, 2);
+  const upcomingL3HedgeVote =
+    allPatternEval.streakLen >= 3
+      ? sizesDesc[0]
+      : computeAntiBustOracleVote(upcomingVotes, 3);
+  const upcomingL4HedgeVote = upcomingL3HedgeVote;
+  const upcomingL5HedgeVote = upcomingL3HedgeVote;
   upcomingVotes.ANTI_BUST_SPECIALIST_ORACLE =
     currentLevel >= 5
       ? upcomingL5HedgeVote
@@ -1451,6 +1753,8 @@ export function runFull500RoundBacktest(
     const nextL2Vote: SizeLabel =
       meta.id === 'ANTI_BUST_SPECIALIST_ORACLE'
         ? upcomingL2HedgeVote
+        : meta.id === 'ANTI_TRAP_RECOVERY_SHIELD'
+        ? upcomingAntiTrapL2
         : meta.id === 'TRANSITION_ENTROPY_MIN'
         ? upcomingVotes.MARKOV_2ND_ORDER
         : l2Rate >= 50
@@ -1459,6 +1763,8 @@ export function runFull500RoundBacktest(
     const nextL3Vote: SizeLabel =
       meta.id === 'ANTI_BUST_SPECIALIST_ORACLE'
         ? upcomingL3HedgeVote
+        : meta.id === 'ANTI_TRAP_RECOVERY_SHIELD'
+        ? upcomingAntiTrapL3
         : meta.id === 'TRANSITION_ENTROPY_MIN' || meta.id === 'CHI_SQUARE_IMBALANCE'
         ? chiOverride
         : l3Rate >= 50
@@ -1521,7 +1827,7 @@ export function runFull500RoundBacktest(
       : upcomingVotes.ANTI_BUST_SPECIALIST_ORACLE;
 
   let entrySignal: EntrySignalTier = 'STRONG_ENTRY';
-  let entryReason = '28-Algo Dragon/Mirror/ZigZag Shield Oracle active';
+  let entryReason = '32-Algo Dragon/Mirror/ZigZag & Anti-Trap Shield Oracle active';
   if (currentLevel >= 2) {
     entrySignal = 'SURESHOT_LOCK';
     entryReason = `Level-${currentLevel} Anti-Bust Specialist Recovery Lock (${recommendedSizeForLevel})`;
@@ -1692,5 +1998,7 @@ export function runFull500RoundBacktest(
     strategyRankings: rankings,
     digitProbabilities,
     windowAnalytics,
+    patternMatrix3To10,
+    recoveryModeActive: recoveryMode,
   };
 }

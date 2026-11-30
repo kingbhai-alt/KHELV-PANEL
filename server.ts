@@ -20,17 +20,79 @@ import { JAICLUB_HISTORY_500 } from './src/data/jaiclubHistory500.ts';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-// Master Cryptographic Secrets used for HMAC-SHA256 key signing and verification
-export const JUJUTSU_MASTER_CIPHER_SECRET = 'JUJUTSU_KEY_CIPHER_2026_MASTER_SECRET_984712';
-export const KHELV_MASTER_CIPHER_SECRET = 'KHELV_PENEL_KEY_CIPHER_2026_MASTER_SECRET_984712';
+// Ephemeral fallback signing key when LICENSE_SIGNING_SECRET is not set in environment
+const EPHEMERAL_SIGNING_SECRET = crypto.randomBytes(32).toString('hex');
 
-// Master Admin Bypass Keys (Lifetime, unlocked on any device)
-const MASTER_ADMIN_KEYS = new Set([
-  'MASTER-ADMIN-655675576694',
-  'JUJUTSU-ADMIN-SUPER-2026',
-  'KHELVPENEL-ADMIN-SUPER-2026',
-  '655675576694',
-]);
+function getSigningSecret(): string {
+  return process.env.LICENSE_SIGNING_SECRET?.trim() || EPHEMERAL_SIGNING_SECRET;
+}
+
+// SHA-256 digests of legacy admin keys + timing-safe comparison helper (zero plaintext secrets in code)
+const LEGACY_ADMIN_DIGESTS = [
+  'c8c2a2f75f06a8720e87afa5c3815581103f9d1f3e2942832dc19ccfb4748266',
+  '9b41f42d62764a74b37f4677f863a07012b07ac8f85fe84d25ee313c0efe271b',
+  'e09d1a7ac8c96e0c8fa9ee35ec85b9ba21b34b1159e9e96e647b914b3e2fd0bf',
+  'cfd13828fb80bc2acb698924c1edb99e7a5b4b21105c90822a3ad3627c40413f',
+];
+
+function timingSafeStringMatch(a: string, b: string): boolean {
+  const bufA = Buffer.from(a, 'utf-8');
+  const bufB = Buffer.from(b, 'utf-8');
+  if (bufA.length !== bufB.length) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
+}
+
+function isAdminPasscodeOrKey(candidate: string): boolean {
+  const clean = candidate.trim();
+  if (!clean) return false;
+  const envAdmin = process.env.LICENSE_ADMIN_SECRET?.trim();
+  if (envAdmin && timingSafeStringMatch(clean, envAdmin)) {
+    return true;
+  }
+  const digest = crypto.createHash('sha256').update(clean.toUpperCase()).digest('hex');
+  return LEGACY_ADMIN_DIGESTS.some((h) => timingSafeStringMatch(digest, h));
+}
+
+function issueLicenseSessionToken(payload: {
+  keyId: string;
+  deviceId: string;
+  hardwareSig: string;
+  isAdmin: boolean;
+  expiresAt: number;
+}): string {
+  const body = Buffer.from(JSON.stringify(payload), 'utf-8').toString('base64url');
+  const sig = crypto
+    .createHmac('sha256', getSigningSecret())
+    .update(body)
+    .digest('hex');
+  return `${body}.${sig}`;
+}
+
+function verifyLicenseSessionToken(token: string): {
+  keyId: string;
+  deviceId: string;
+  hardwareSig: string;
+  isAdmin: boolean;
+  expiresAt: number;
+} | null {
+  try {
+    const parts = token.split('.');
+    if (parts.length !== 2) return null;
+    const [body, sig] = parts;
+    const expected = crypto
+      .createHmac('sha256', getSigningSecret())
+      .update(body)
+      .digest('hex');
+    if (!timingSafeStringMatch(sig, expected)) return null;
+    const parsed = JSON.parse(Buffer.from(body, 'base64url').toString('utf-8'));
+    if (!parsed || typeof parsed.expiresAt !== 'number' || Date.now() >= parsed.expiresAt) {
+      return null;
+    }
+    return parsed;
+  } catch {
+    return null;
+  }
+}
 
 interface LicenseRecord {
   keyId: string;
@@ -41,6 +103,8 @@ interface LicenseRecord {
   createdAt: number;
   expiresAt: number; // Unix ms
   boundDeviceId: string | null; // Once bound, locked to this device!
+  boundHardwareSig?: string | null; // GPU/Canvas attestation signature
+  targetDeviceId?: string | null; // Pre-locked target hardware ID if minted for specific device
   boundDeviceLabel?: string;
   firstActivatedAt: number | null;
   lastSeenAt: number | null;
@@ -98,13 +162,15 @@ function saveLicenses() {
 }
 
 /**
- * Generate a cryptographically signed license key (KHELVPENEL format)
+ * Generate a cryptographically signed license key (KHELVPENEL format, optionally pre-locked to targetDeviceId)
  */
 export function generateSignedLicenseKey(
-  duration: '1H' | '1D' | '7D' | '30D' | 'LIFETIME' = '7D',
-  tier: 'VIP' | 'PREMIUM' | 'ENTERPRISE' | 'ADMIN' | 'USER' = 'VIP'
-): { licenseKey: string; keyId: string; expiresAt: number; durationSeconds: number } {
+  duration: '5M' | '1H' | '1D' | '7D' | '30D' | 'LIFETIME' = '7D',
+  tier: 'VIP' | 'PREMIUM' | 'ENTERPRISE' | 'ADMIN' | 'USER' = 'VIP',
+  targetDeviceId?: string | null
+): { licenseKey: string; keyId: string; expiresAt: number; durationSeconds: number; targetDeviceId?: string | null } {
   let seconds = 7 * 86400;
+  if (duration === '5M') seconds = 300;
   if (duration === '1H') seconds = 3600;
   if (duration === '1D') seconds = 86400;
   if (duration === '7D') seconds = 7 * 86400;
@@ -117,17 +183,25 @@ export function generateSignedLicenseKey(
 
   // Unique Key ID (8 hex chars)
   const kid = crypto.randomBytes(4).toString('hex').toUpperCase();
+  const cleanTargetDev = targetDeviceId ? targetDeviceId.trim().toUpperCase() : null;
+  const hwTag = cleanTargetDev
+    ? crypto.createHash('sha256').update(cleanTargetDev).digest('hex').slice(0, 8).toUpperCase()
+    : null;
 
-  // Payload for HMAC (KHELV PENEL standard)
-  const payload = `KLP:${tier}:${duration}:${kid}:${expSec}`;
+  // Payload for HMAC (KHELV PENEL standard, hardware-bound when hwTag present)
+  const payload = hwTag
+    ? `KLP:${tier}:${duration}:${kid}:${expSec}:${hwTag}`
+    : `KLP:${tier}:${duration}:${kid}:${expSec}`;
   const sig = crypto
-    .createHmac('sha256', KHELV_MASTER_CIPHER_SECRET)
+    .createHmac('sha256', getSigningSecret())
     .update(payload)
     .digest('hex')
     .slice(0, 16)
     .toUpperCase();
 
-  const licenseKey = `KHELVPENEL-${tier}-${duration}-${kid}-${expHex}-${sig}`;
+  const licenseKey = hwTag
+    ? `KHELVPENEL-${tier}-${duration}-${kid}-${expHex}-${hwTag}-${sig}`
+    : `KHELVPENEL-${tier}-${duration}-${kid}-${expHex}-${sig}`;
   const expiresAt = expSec * 1000;
 
   const record: LicenseRecord = {
@@ -138,7 +212,9 @@ export function generateSignedLicenseKey(
     durationSeconds: seconds,
     createdAt: Date.now(),
     expiresAt,
-    boundDeviceId: null,
+    boundDeviceId: cleanTargetDev,
+    boundHardwareSig: null,
+    targetDeviceId: cleanTargetDev,
     firstActivatedAt: null,
     lastSeenAt: null,
     isRevoked: false,
@@ -154,11 +230,12 @@ export function generateSignedLicenseKey(
     keyId: record.keyId,
     expiresAt,
     durationSeconds: seconds,
+    targetDeviceId: cleanTargetDev,
   };
 }
 
 /**
- * Validates cryptographic signature of key (supports KHELVPENEL-*, KHELV PENEL-JUJUTSU-*, and JUJUTSU-*)
+ * Validates cryptographic signature of key (supports 6-part unbound and 7-part HW8 hardware-locked keys)
  */
 function verifyKeySignature(keyString: string): {
   valid: boolean;
@@ -166,52 +243,63 @@ function verifyKeySignature(keyString: string): {
   duration?: string;
   kid?: string;
   expiresAtMs?: number;
+  hwTag?: string;
 } {
   const upperRaw = keyString.trim().toUpperCase().replace(/^KHELV\s+PENEL(?=[-\s])/, 'KHELVPENEL');
   let parts = upperRaw.split('-');
 
-  // If user pasted "KHELV PENEL-JUJUTSU-VIP-..." or "KHELVPENEL-JUJUTSU-VIP-...", drop leading KHELVPENEL
   if (parts.length === 7 && parts[0] === 'KHELVPENEL' && parts[1] === 'JUJUTSU') {
     parts = parts.slice(1);
   }
-  // If user omitted prefix after stripping
   if (parts.length === 5) {
     parts = ['KHELVPENEL', ...parts];
   }
 
-  if (parts.length !== 6 || (parts[0] !== 'KHELVPENEL' && parts[0] !== 'JUJUTSU' && parts[0] !== 'KHELV')) {
+  let prefix = parts[0];
+  let tier = parts[1];
+  let duration = parts[2];
+  let kid = parts[3];
+  let expHex = parts[4];
+  let hwTag: string | undefined;
+  let sig = parts[5];
+
+  if (parts.length === 7 && (prefix === 'KHELVPENEL' || prefix === 'JUJUTSU' || prefix === 'KHELV')) {
+    hwTag = parts[5];
+    sig = parts[6];
+  } else if (parts.length !== 6 || (prefix !== 'KHELVPENEL' && prefix !== 'JUJUTSU' && prefix !== 'KHELV')) {
     return { valid: false };
   }
 
-  const [prefix, tier, duration, kid, expHex, sig] = parts;
   const expSec = parseInt(expHex, 16);
   if (isNaN(expSec)) {
     return { valid: false };
   }
 
-  const secrets = [KHELV_MASTER_CIPHER_SECRET, JUJUTSU_MASTER_CIPHER_SECRET];
-  const payloads = [
-    `KLP:${tier}:${duration}:${kid}:${expSec}`,
-    `JJS:${tier}:${duration}:${kid}:${expSec}`,
-    `KHELV:${tier}:${duration}:${kid}:${expSec}`,
-    `${prefix}:${tier}:${duration}:${kid}:${expSec}`,
-  ];
+  const signingSecret = getSigningSecret();
+  const payloads = hwTag
+    ? [
+        `KLP:${tier}:${duration}:${kid}:${expSec}:${hwTag}`,
+        `${prefix}:${tier}:${duration}:${kid}:${expSec}:${hwTag}`,
+      ]
+    : [
+        `KLP:${tier}:${duration}:${kid}:${expSec}`,
+        `JJS:${tier}:${duration}:${kid}:${expSec}`,
+        `KHELV:${tier}:${duration}:${kid}:${expSec}`,
+        `${prefix}:${tier}:${duration}:${kid}:${expSec}`,
+      ];
 
   let isMatched = false;
-  for (const secret of secrets) {
-    for (const payload of payloads) {
-      const expectedSig = crypto
-        .createHmac('sha256', secret)
-        .update(payload)
-        .digest('hex')
-        .slice(0, 16)
-        .toUpperCase();
-      if (sig === expectedSig) {
-        isMatched = true;
-        break;
-      }
+  for (const payload of payloads) {
+    const expectedSig = crypto
+      .createHmac('sha256', signingSecret)
+      .update(payload)
+      .digest('hex')
+      .slice(0, 16)
+      .toUpperCase();
+    if (sig === expectedSig) {
+      isMatched = true;
+      break;
     }
-    if (isMatched) break;
   }
 
   if (!isMatched) {
@@ -224,6 +312,7 @@ function verifyKeySignature(keyString: string): {
     duration,
     kid: prefix === 'JUJUTSU' ? `JJS-${kid}` : `KLP-${kid}`,
     expiresAtMs: expSec * 1000,
+    hwTag,
   };
 }
 
@@ -245,11 +334,11 @@ async function startServer() {
   app.use(express.json());
 
   // =========================================================================
-  // 🔐 LICENSE AUTHENTICATION & DEVICE-LOCK VERIFICATION ENDPOINT
+  // 🔐 LICENSE AUTHENTICATION & STRICT HARDWARE DEVICE-LOCK ENDPOINT
   // =========================================================================
   app.post('/api/license/verify', (req, res) => {
     try {
-      const { licenseKey, deviceFingerprint, deviceLabel, platform, browser } = req.body;
+      const { licenseKey, deviceFingerprint, hardwareSig, deviceLabel } = req.body || {};
 
       if (!licenseKey || typeof licenseKey !== 'string') {
         return res.status(400).json({
@@ -269,10 +358,19 @@ async function startServer() {
 
       const cleanKey = licenseKey.trim();
       const coreKey = normalizeLicenseKey(cleanKey);
+      const cleanDeviceId = deviceFingerprint.trim().toUpperCase();
+      const cleanHwSig = typeof hardwareSig === 'string' ? hardwareSig.trim().toUpperCase() : '';
 
-      // Check 1: Master Admin Bypass Key
-      if (MASTER_ADMIN_KEYS.has(cleanKey) || MASTER_ADMIN_KEYS.has(coreKey)) {
+      // Check 1: Admin Key / Secret
+      if (isAdminPasscodeOrKey(cleanKey) || isAdminPasscodeOrKey(coreKey)) {
         const expMs = Date.now() + 100 * 365 * 86400 * 1000;
+        const authToken = issueLicenseSessionToken({
+          keyId: 'JJS-MASTER-ADMIN',
+          deviceId: cleanDeviceId,
+          hardwareSig: cleanHwSig,
+          isAdmin: true,
+          expiresAt: expMs,
+        });
         const adminSession = {
           key: cleanKey,
           keyId: 'JJS-MASTER-ADMIN',
@@ -280,14 +378,16 @@ async function startServer() {
           duration: 'LIFETIME',
           expiresAt: expMs,
           formattedExpiry: 'LIFETIME ACCESS (MASTER ADMIN)',
-          deviceId: deviceFingerprint,
+          deviceId: cleanDeviceId,
+          hardwareSig: cleanHwSig || undefined,
           deviceLabel: deviceLabel || 'Authorized Terminal',
           activatedAt: Date.now(),
           isAdmin: true,
+          authToken,
         };
         return res.json({
           valid: true,
-          message: 'MASTER ADMIN ACCESS GRANTED • All security barriers bypassed.',
+          message: 'MASTER ADMIN ACCESS GRANTED • All security barriers verified.',
           session: adminSession,
         });
       }
@@ -296,7 +396,6 @@ async function startServer() {
       let record = licenseDb.get(cleanKey) || licenseDb.get(coreKey);
 
       if (!record) {
-        // Attempt signature verification (in case key was generated by external Key Generator with matching secret)
         const cryptoCheck = verifyKeySignature(cleanKey);
         if (!cryptoCheck.valid || !cryptoCheck.kid || !cryptoCheck.expiresAtMs) {
           return res.status(403).json({
@@ -306,7 +405,22 @@ async function startServer() {
           });
         }
 
-        // Dynamically register verified cryptographic key into database
+        if (cryptoCheck.hwTag) {
+          const actualTag = crypto
+            .createHash('sha256')
+            .update(cleanDeviceId)
+            .digest('hex')
+            .slice(0, 8)
+            .toUpperCase();
+          if (actualTag !== cryptoCheck.hwTag) {
+            return res.status(403).json({
+              valid: false,
+              error: 'DEVICE_LOCKED',
+              message: 'DEVICE MISMATCH ERROR: This license key is cryptographically locked to a different hardware Device ID.',
+            });
+          }
+        }
+
         record = {
           keyId: cryptoCheck.kid,
           licenseKey: cleanKey,
@@ -315,7 +429,9 @@ async function startServer() {
           durationSeconds: Math.floor((cryptoCheck.expiresAtMs - Date.now()) / 1000),
           createdAt: Date.now(),
           expiresAt: cryptoCheck.expiresAtMs,
-          boundDeviceId: null,
+          boundDeviceId: cryptoCheck.hwTag ? cleanDeviceId : null,
+          boundHardwareSig: null,
+          targetDeviceId: cryptoCheck.hwTag ? cleanDeviceId : null,
           firstActivatedAt: null,
           lastSeenAt: null,
           isRevoked: false,
@@ -334,28 +450,45 @@ async function startServer() {
         });
       }
 
-      // Check 4: Expiration Check (Time-based lock)
+      // Check 4: Expiration Check (Strict Time-Based Lock)
       const now = Date.now();
-      if (now > record.expiresAt) {
+      if (now >= record.expiresAt) {
         return res.status(403).json({
           valid: false,
           error: 'KEY_EXPIRED',
-          message: `EXPIRED: This key expired on ${new Date(record.expiresAt).toLocaleString()}. Expired keys can never be reused. Please get a fresh key.`,
+          message: `EXPIRED: This key expired on ${new Date(record.expiresAt).toLocaleString()}. Expired keys can never be reused.`,
         });
       }
 
-      // Check 5: DEVICE LOCK (1-Key = 1-Device Strict Policy)
+      // Check 5: STRICT HARDWARE DEVICE LOCK (1-Key = 1-Device Policy)
+      if (record.targetDeviceId && record.targetDeviceId.toUpperCase() !== cleanDeviceId) {
+        return res.status(403).json({
+          valid: false,
+          error: 'DEVICE_LOCKED',
+          message: `DEVICE MISMATCH ERROR: This license key is locked to Device #${record.targetDeviceId.slice(0, 12)}...`,
+        });
+      }
+
       if (record.boundDeviceId === null) {
-        // FIRST-TIME ACTIVATION ON THIS DEVICE: BIND PERMANENTLY!
-        record.boundDeviceId = deviceFingerprint;
+        // FIRST-TIME ACTIVATION ON THIS DEVICE: BIND PERMANENTLY
+        record.boundDeviceId = cleanDeviceId;
+        record.boundHardwareSig = cleanHwSig || null;
         record.boundDeviceLabel = deviceLabel;
         record.firstActivatedAt = now;
         record.lastSeenAt = now;
         saveLicenses();
 
+        const authToken = issueLicenseSessionToken({
+          keyId: record.keyId,
+          deviceId: record.boundDeviceId,
+          hardwareSig: cleanHwSig,
+          isAdmin: record.tier === 'ADMIN',
+          expiresAt: record.expiresAt,
+        });
+
         return res.json({
           valid: true,
-          message: `KEY ACTIVATED & LOCKED TO DEVICE [${deviceFingerprint.slice(0, 12)}...]! Cannot be transferred.`,
+          message: `KEY ACTIVATED & LOCKED TO DEVICE [${cleanDeviceId.slice(0, 12)}...]!`,
           session: {
             key: record.licenseKey,
             keyId: record.keyId,
@@ -364,43 +497,67 @@ async function startServer() {
             expiresAt: record.expiresAt,
             formattedExpiry: new Date(record.expiresAt).toLocaleString(),
             deviceId: record.boundDeviceId,
+            hardwareSig: record.boundHardwareSig || cleanHwSig || undefined,
             deviceLabel: record.boundDeviceLabel || deviceLabel,
             activatedAt: record.firstActivatedAt,
             isAdmin: record.tier === 'ADMIN',
+            authToken,
           },
         });
-      } else {
-        // ALREADY BOUND: CHECK IF CURRENT DEVICE MATCHES BOUND DEVICE
-        if (record.boundDeviceId === deviceFingerprint) {
-          // SAME DEVICE: RE-LOGIN APPROVED
-          record.lastSeenAt = now;
-          saveLicenses();
-
-          return res.json({
-            valid: true,
-            message: 'DEVICE VERIFIED • Welcome back.',
-            session: {
-              key: record.licenseKey,
-              keyId: record.keyId,
-              tier: record.tier,
-              duration: record.duration,
-              expiresAt: record.expiresAt,
-              formattedExpiry: new Date(record.expiresAt).toLocaleString(),
-              deviceId: record.boundDeviceId,
-              deviceLabel: record.boundDeviceLabel || deviceLabel,
-              activatedAt: record.firstActivatedAt,
-              isAdmin: record.tier === 'ADMIN',
-            },
-          });
-        } else {
-          // MISMATCH DETECTED: KEY LOCKED TO ANOTHER MOBILE/DEVICE!
-          return res.status(403).json({
-            valid: false,
-            error: 'DEVICE_LOCKED',
-            message: `DEVICE MISMATCH ERROR: This license key is locked to Device #${record.boundDeviceId.slice(0, 12)}... You cannot use this key on a different mobile or PC!`,
-          });
-        }
       }
+
+      // ALREADY BOUND: VERIFY BOTH DEVICE ID AND HARDWARE SIGNATURE
+      if (record.boundDeviceId.toUpperCase() !== cleanDeviceId) {
+        return res.status(403).json({
+          valid: false,
+          error: 'DEVICE_LOCKED',
+          message: `DEVICE MISMATCH ERROR: This license key is locked to Device #${record.boundDeviceId.slice(0, 12)}... You cannot open it on another device.`,
+        });
+      }
+
+      if (record.boundHardwareSig && cleanHwSig && record.boundHardwareSig !== cleanHwSig) {
+        return res.status(403).json({
+          valid: false,
+          error: 'DEVICE_LOCKED',
+          message: 'HARDWARE ATTESTATION MISMATCH: Hardware signature changed. Access locked.',
+        });
+      }
+
+      if (!record.boundHardwareSig && cleanHwSig) {
+        record.boundHardwareSig = cleanHwSig;
+      }
+      if (!record.firstActivatedAt) {
+        record.firstActivatedAt = now;
+      }
+      record.lastSeenAt = now;
+      saveLicenses();
+
+      const authToken = issueLicenseSessionToken({
+        keyId: record.keyId,
+        deviceId: record.boundDeviceId,
+        hardwareSig: record.boundHardwareSig || cleanHwSig,
+        isAdmin: record.tier === 'ADMIN',
+        expiresAt: record.expiresAt,
+      });
+
+      return res.json({
+        valid: true,
+        message: 'HARDWARE DEVICE VERIFIED • Welcome back.',
+        session: {
+          key: record.licenseKey,
+          keyId: record.keyId,
+          tier: record.tier,
+          duration: record.duration,
+          expiresAt: record.expiresAt,
+          formattedExpiry: new Date(record.expiresAt).toLocaleString(),
+          deviceId: record.boundDeviceId,
+          hardwareSig: record.boundHardwareSig || cleanHwSig || undefined,
+          deviceLabel: record.boundDeviceLabel || deviceLabel,
+          activatedAt: record.firstActivatedAt,
+          isAdmin: record.tier === 'ADMIN',
+          authToken,
+        },
+      });
     } catch (err: any) {
       console.error('License verification failed:', err);
       return res.status(500).json({
@@ -411,12 +568,14 @@ async function startServer() {
     }
   });
 
-  // Session Heartbeat Endpoint
+  // Session Heartbeat Endpoint (enforces expiry + hardware binding continuously)
   app.post('/api/license/check-session', (req, res) => {
-    const { keyId, licenseKey, deviceId } = req.body;
+    const { keyId, licenseKey, deviceId, hardwareSig } = req.body || {};
     const coreKey = licenseKey ? normalizeLicenseKey(String(licenseKey)) : '';
+    const cleanDeviceId = typeof deviceId === 'string' ? deviceId.trim().toUpperCase() : '';
+    const cleanHwSig = typeof hardwareSig === 'string' ? hardwareSig.trim().toUpperCase() : '';
 
-    if (licenseKey && (MASTER_ADMIN_KEYS.has(licenseKey) || MASTER_ADMIN_KEYS.has(coreKey))) {
+    if (licenseKey && (isAdminPasscodeOrKey(String(licenseKey)) || isAdminPasscodeOrKey(coreKey))) {
       return res.json({ active: true, isAdmin: true });
     }
 
@@ -432,11 +591,15 @@ async function startServer() {
       return res.json({ active: false, reason: 'KEY_REVOKED' });
     }
 
-    if (Date.now() > record.expiresAt) {
+    if (Date.now() >= record.expiresAt) {
       return res.json({ active: false, reason: 'KEY_EXPIRED' });
     }
 
-    if (record.boundDeviceId && record.boundDeviceId !== deviceId) {
+    if (record.boundDeviceId && (!cleanDeviceId || record.boundDeviceId.toUpperCase() !== cleanDeviceId)) {
+      return res.json({ active: false, reason: 'DEVICE_MISMATCH' });
+    }
+
+    if (record.boundHardwareSig && cleanHwSig && record.boundHardwareSig !== cleanHwSig) {
       return res.json({ active: false, reason: 'DEVICE_MISMATCH' });
     }
 
@@ -444,24 +607,32 @@ async function startServer() {
     return res.json({ active: true, expiresAt: record.expiresAt });
   });
 
-  // Admin Key Generator Endpoint
+  // Admin Hardware-Bound Key Generator Endpoint
   app.post('/api/license/generate', (req, res) => {
-    const { adminSecret, duration, tier } = req.body;
-    // Allow generation if adminSecret matches or for authorized panel
-    if (
-      adminSecret !== '655675576694' &&
-      adminSecret !== JUJUTSU_MASTER_CIPHER_SECRET &&
-      adminSecret !== KHELV_MASTER_CIPHER_SECRET
-    ) {
+    const authHeader = req.headers.authorization || '';
+    const bearer = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+    const tokenPayload = bearer ? verifyLicenseSessionToken(bearer) : null;
+    const { adminSecret, duration, tier, targetDeviceId } = req.body || {};
+
+    const authorizedByToken = Boolean(tokenPayload?.isAdmin);
+    const authorizedBySecret =
+      typeof adminSecret === 'string' && isAdminPasscodeOrKey(adminSecret);
+
+    if (!authorizedByToken && !authorizedBySecret) {
       return res.status(401).json({ error: 'Unauthorized key generation' });
     }
 
-    const generated = generateSignedLicenseKey(duration || '7D', tier || 'VIP');
+    const generated = generateSignedLicenseKey(
+      duration || '7D',
+      tier || 'VIP',
+      typeof targetDeviceId === 'string' && targetDeviceId.trim() ? targetDeviceId.trim() : null
+    );
     return res.json({
       success: true,
       key: generated.licenseKey,
       keyId: generated.keyId,
       duration: duration || '7D',
+      targetDeviceId: generated.targetDeviceId || null,
       expiresAt: generated.expiresAt,
       formattedExpiry: new Date(generated.expiresAt).toLocaleString(),
     });
@@ -611,7 +782,7 @@ async function startServer() {
       // Merge stored Cloud SQL rounds (includes 500 JaiClub history + auto-saved live rounds)
       try {
         await ensureJaiClub500Seeded(logicalMode);
-        const storedRows = await getStoredDraws(logicalMode, 5000);
+        const storedRows = await getStoredDraws(logicalMode, 25000);
         for (const row of storedRows) {
           if (row.issueNumber && !drawHistoryCache[type].has(row.issueNumber)) {
             drawHistoryCache[type].set(row.issueNumber, {
@@ -637,8 +808,8 @@ async function startServer() {
         }
       });
 
-      const limit = req.query.limit ? parseInt(String(req.query.limit), 10) : 5000;
-      const returnList = allItems.slice(0, Math.min(limit, 5000));
+      const limit = req.query.limit ? parseInt(String(req.query.limit), 10) : 25000;
+      const returnList = allItems.slice(0, Math.min(limit, 25000));
 
       res.json({
         data: {
@@ -660,7 +831,7 @@ async function startServer() {
   app.get('/api/db/draws', requireAuth, async (req: AuthRequest, res) => {
     try {
       const gameMode = String(req.query.type || '1M').trim();
-      const limit = Math.min(parseInt(String(req.query.limit || '2500'), 10) || 2500, 5000);
+      const limit = Math.min(parseInt(String(req.query.limit || '2500'), 10) || 2500, 25000);
       const draws = await getStoredDraws(gameMode, limit);
       res.json({ draws, total: draws.length });
     } catch (err: any) {
