@@ -6,6 +6,8 @@ import { BacktestSummary } from '../logic/backtestEngine';
 import { PatternMomentumWidget } from './PatternMomentumWidget';
 import { MarketVolatilityHeatmap } from './MarketVolatilityHeatmap';
 import { GameBall3D } from './GameBall3D';
+import { GeminiLiveInsight } from '../services/aiService';
+import { SelfLearningState } from '../logic/aiSelfLearningEngine';
 
 interface PatternAnalysisPanelProps {
   gameMode: WinGoMode;
@@ -19,7 +21,14 @@ interface PatternAnalysisPanelProps {
     period: string;
     prediction: 'BIG' | 'SMALL' | '---';
     predictedNumbers?: [number, number];
+    rule?: string;
   };
+  geminiInsight?: GeminiLiveInsight | null;
+  isGeminiLoading?: boolean;
+  selfLearningState?: SelfLearningState | null;
+  onAskGeminiNow?: () => void;
+  recoveryMode?: boolean;
+  rule?: string;
 }
 
 export const PatternAnalysisPanel: React.FC<PatternAnalysisPanelProps> = ({
@@ -31,6 +40,12 @@ export const PatternAnalysisPanel: React.FC<PatternAnalysisPanelProps> = ({
   backtestSummary,
   dtrAnalysis,
   currentPrediction,
+  geminiInsight = null,
+  isGeminiLoading = false,
+  selfLearningState = null,
+  onAskGeminiNow,
+  recoveryMode = false,
+  rule,
 }) => {
   const heatmapRef = useRef<SVGSVGElement | null>(null);
   const streakBarRef = useRef<SVGSVGElement | null>(null);
@@ -46,6 +61,8 @@ export const PatternAnalysisPanel: React.FC<PatternAnalysisPanelProps> = ({
   const SHOW_LEGACY_HEATMAPS = false;
 
   const isK3 = isK3Game(gameMode);
+  const recentTape = useMemo(() => (drawItems || []).slice(0, 16), [drawItems]);
+  const activeRule = rule || currentPrediction?.rule;
 
   const outcomes = useMemo(() => {
     return (drawItems || []).slice(0, 50).map((item, idx, arr) => {
@@ -316,6 +333,307 @@ export const PatternAnalysisPanel: React.FC<PatternAnalysisPanelProps> = ({
           />
         </>
       )}
+
+      {/* Relocated Pre-Prediction Verification, Matrix 3-10 Summary, High-Win Audit & Engine Telemetry */}
+      {(backtestSummary || activeRule || dtrAnalysis) && (
+        <section className="rounded-[24px] bg-white border-2 border-[#111318] shadow-[4px_4px_0px_#111318] p-4 space-y-3 text-[#111318]">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="font-display font-black text-sm text-[#111318] uppercase">
+              Pre-Prediction Verification &amp; High-Win Audit
+            </h3>
+            {backtestSummary && (
+              <span
+                className={`px-2.5 py-0.5 rounded-full border border-[#111318] font-mono font-black text-[10px] whitespace-nowrap ${
+                  backtestSummary.entrySignal === 'SURESHOT_LOCK'
+                    ? 'bg-[#4ADE80]'
+                    : backtestSummary.entrySignal === 'STRONG_ENTRY'
+                    ? 'bg-[#38BDF8]'
+                    : 'bg-[#F8CE3B]'
+                }`}
+              >
+                {backtestSummary.entrySignal === 'SURESHOT_LOCK'
+                  ? 'SURESHOT LOCK'
+                  : backtestSummary.entrySignal === 'STRONG_ENTRY'
+                  ? 'STRONG ENTRY'
+                  : 'SPLIT WINDOW'}{' '}
+                · {backtestSummary.executionTimeMs}ms
+              </span>
+            )}
+          </div>
+
+          {backtestSummary && (
+            <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 text-center font-mono tabular-nums text-[11px]">
+              <div className="p-2 rounded-xl bg-[#FAF8F2] border-2 border-[#111318]">
+                <div className="text-[9px] text-[#64748B] font-bold uppercase">Pool</div>
+                <div className="font-black text-[#111318]">{backtestSummary.datasetSize} Rds</div>
+              </div>
+              <div className="p-2 rounded-xl bg-[#DCFCE7] border-2 border-[#111318]">
+                <div className="text-[9px] text-[#111318] font-bold uppercase">U2 Fix</div>
+                <div className="font-black text-[#15803D]">{backtestSummary.bestUnder2FixRate}%</div>
+              </div>
+              <div className="p-2 rounded-xl bg-[#E0F2FE] border-2 border-[#111318]">
+                <div className="text-[9px] text-[#111318] font-bold uppercase">U3 Fix</div>
+                <div className="font-black text-[#0369A1]">{backtestSummary.bestUnder3FixRate}%</div>
+              </div>
+              <div className="p-2 rounded-xl bg-[#F3E8FF] border-2 border-[#111318]">
+                <div className="text-[9px] text-[#111318] font-bold uppercase">U5 Shield</div>
+                <div className="font-black text-[#7E22CE]">{backtestSummary.bestUnder5FixRate}%</div>
+              </div>
+              <div className="p-2 rounded-xl bg-[#FEF3C7] border-2 border-[#111318]">
+                <div className="text-[9px] text-[#111318] font-bold uppercase">L1 Acc</div>
+                <div className="font-black text-[#B45309]">{backtestSummary.bestLevel1Accuracy}%</div>
+              </div>
+            </div>
+          )}
+
+          {backtestSummary?.entryReason && (
+            <div className="p-2.5 rounded-xl bg-[#FAF8F2] border-2 border-[#111318] font-mono text-[11px] font-bold text-[#111318]">
+              {backtestSummary.entryReason}
+            </div>
+          )}
+
+          {backtestSummary?.patternMatrix3To10 && (
+            <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl bg-[#F3E8FF] border-2 border-[#111318] font-mono text-[10px] tabular-nums">
+              <div className="flex flex-wrap items-center gap-2 font-bold">
+                <span className="px-2 py-0.5 rounded-full bg-white border border-[#111318] font-black">
+                  MATRIX 3–10 · L{backtestSummary.patternMatrix3To10.dominantLength}
+                </span>
+                <span className="font-black text-[#111318]">
+                  {backtestSummary.patternMatrix3To10.archetypeTag}
+                </span>
+                <span>
+                  M-U2: <strong>{backtestSummary.patternMatrix3To10.estimatedU2FixRate}%</strong>
+                </span>
+                <span>
+                  M-U3: <strong>{backtestSummary.patternMatrix3To10.estimatedU3FixRate}%</strong>
+                </span>
+              </div>
+              <span className="font-black text-[#0369A1]">
+                Shift: {backtestSummary.patternMatrix3To10.recoveryShiftSize} · Vol {backtestSummary.patternMatrix3To10.volatilityIndex}%
+              </span>
+            </div>
+          )}
+
+          {backtestSummary?.highWinVerification && (
+            <div
+              data-testid="high-win-audit-strip"
+              className="p-2.5 rounded-xl bg-[#DCFCE7] border-2 border-[#111318] font-mono text-[10px] tabular-nums space-y-1.5"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-2 font-black text-[#111318]">
+                  <span className="px-2 py-0.5 rounded-full bg-white border border-[#111318]">
+                    FULL SCAN {backtestSummary.highWinVerification.fullHistoryRoundsAnalyzed} RDS
+                  </span>
+                  <span>
+                    Qualified: {backtestSummary.highWinVerification.qualifiedStrategiesCount}/
+                    {backtestSummary.highWinVerification.strategiesEvaluated}
+                  </span>
+                  <span>Pruned: {backtestSummary.highWinVerification.prunedStrategiesCount}</span>
+                </div>
+                <span className="px-2 py-0.5 rounded-full bg-[#111318] text-[#4ADE80] font-black">
+                  HIGH-WIN {backtestSummary.highWinVerification.highWinConsensusPct}% ·{' '}
+                  {backtestSummary.highWinVerification.verifiedSize} [{backtestSummary.highWinVerification.verifiedDigit}]
+                </span>
+              </div>
+              {backtestSummary.highWinVerification.auditChecks.length > 0 && (
+                <div className="flex flex-wrap gap-1.5 text-[9px] font-bold text-[#111318]/85">
+                  {backtestSummary.highWinVerification.auditChecks.map((chk, idx) => (
+                    <span
+                      key={idx}
+                      className="px-2 py-0.5 rounded-md bg-white/85 border border-[#111318]"
+                    >
+                      ✓ {chk}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {(activeRule || dtrAnalysis || recoveryMode) && (
+            <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl bg-[#111318] text-[#FAF8F2] font-mono text-[10px]">
+              <div className="truncate font-bold">
+                <span className="text-[#F8CE3B] font-black">Engine: </span>
+                <span>{activeRule || '34-Algo Quant Matrix Active'}</span>
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                {dtrAnalysis && (
+                  <span className="px-2 py-0.5 rounded-full bg-[#38BDF8] text-[#111318] font-black">
+                    DTR ACTIVE
+                  </span>
+                )}
+                {dtrAnalysis?.quantumDrift && (
+                  <span className="px-2 py-0.5 rounded-full bg-[#D8B4FE] text-[#111318] font-black">
+                    QUANTUM DRIFT {dtrAnalysis.quantumDrift.driftBias} ({dtrAnalysis.quantumDrift.driftMagnitude})
+                  </span>
+                )}
+                {(recoveryMode || backtestSummary?.recoveryModeActive) && (
+                  <span className="px-2 py-0.5 rounded-full bg-[#FF7597] text-[#111318] font-black">
+                    RECOVERY SHIFT
+                  </span>
+                )}
+              </div>
+            </div>
+          )}
+        </section>
+      )}
+
+      {/* Relocated Live Official Draw Tape (Latest 16) + Gemini AI Self-Learning Oracle */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-stretch">
+        {/* Official Draw Tape (Latest 16) */}
+        <div className="rounded-[24px] bg-white border-2 border-[#111318] shadow-[4px_4px_0px_#111318] p-4 flex flex-col justify-between">
+          <div>
+            <div className="flex items-center justify-between text-xs font-mono mb-3">
+              <span className="font-display font-black text-[#111318] uppercase tracking-wide text-sm">
+                Official Draw Tape (Latest 16)
+              </span>
+              <span className="px-2.5 py-0.5 rounded-full bg-[#FAF8F2] border border-[#111318] font-bold text-[#111318] tabular-nums text-[10px]">
+                Pool: {drawItems.length} Rds
+              </span>
+            </div>
+            <div className="grid grid-cols-8 gap-1.5 tabular-nums">
+              {recentTape.map((item, idx) => {
+                const num = Number(item.number);
+                const sz = get_big_small(num, isK3);
+                const isBig = sz === 'BIG';
+                return (
+                  <div
+                    key={`${item.issueNumber}-${idx}`}
+                    title={`#${item.issueNumber}: ${num} (${sz})`}
+                    className={`rounded-xl py-1.5 px-1 flex flex-col items-center justify-center gap-1 border-2 border-[#111318] font-mono ${
+                      idx === 0
+                        ? 'bg-[#F8CE3B] shadow-[2px_2px_0px_#111318]'
+                        : 'bg-[#FAF8F2]'
+                    }`}
+                  >
+                    <GameBall3D
+                      value={num}
+                      size="xs"
+                      isK3={isK3}
+                      activeRing={idx === 0}
+                    />
+                    <div
+                      className={`text-[9px] font-black leading-none px-1 rounded ${
+                        isBig
+                          ? 'bg-[#F8CE3B] text-[#111318]'
+                          : 'bg-[#38BDF8] text-[#111318]'
+                      }`}
+                    >
+                      {isBig ? 'B' : 'S'}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+          <div className="mt-3 pt-2 border-t border-dashed border-[#CBD5E1] flex items-center justify-between text-[10px] font-mono text-[#64748B] font-bold">
+            <span>Leftmost ball = Latest settled draw</span>
+            <span>{isK3 ? 'K3 3-10 S / 11-18 B' : '0-4 S / 5-9 B'}</span>
+          </div>
+        </div>
+
+        {/* GEMINI AI + SELF-LEARNING ORACLE */}
+        <div
+          data-testid="tab2-gemini-oracle-card"
+          className="rounded-[24px] bg-[#F3E8FF] border-2 border-[#111318] shadow-[4px_4px_0px_#111318] p-4 font-mono text-xs tabular-nums text-[#111318] flex flex-col justify-between"
+        >
+          <div>
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <div className="font-display font-black text-[#111318] tracking-wide text-sm uppercase">
+                GEMINI AI · SELF-LEARNING ORACLE
+              </div>
+              <div className="flex items-center gap-1.5 shrink-0">
+                {isGeminiLoading ? (
+                  <span className="px-2.5 py-0.5 rounded-full bg-[#F8CE3B] text-[#111318] border border-[#111318] text-[10px] font-black whitespace-nowrap">
+                    THINKING...
+                  </span>
+                ) : geminiInsight?.ok ? (
+                  <span className="px-2.5 py-0.5 rounded-full bg-[#4ADE80] text-[#111318] border border-[#111318] text-[10px] font-black whitespace-nowrap">
+                    LIVE {geminiInsight.latencyMs ? `${geminiInsight.latencyMs}ms` : ''}
+                  </span>
+                ) : (
+                  <span className="px-2.5 py-0.5 rounded-full bg-[#38BDF8] text-[#111318] border border-[#111318] text-[10px] font-black whitespace-nowrap">
+                    34-ALGO QUANT ACTIVE
+                  </span>
+                )}
+                {onAskGeminiNow && !isGeminiLoading && (
+                  <button
+                    type="button"
+                    onClick={onAskGeminiNow}
+                    className="px-2.5 py-0.5 rounded-full bg-white hover:bg-[#F8CE3B] nb-btn text-[#111318] text-[10px] font-black cursor-pointer whitespace-nowrap shrink-0"
+                  >
+                    Sync AI
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {selfLearningState && (
+              <div className="grid grid-cols-4 gap-1.5 text-[10px] mb-3">
+                <div className="p-2 rounded-xl bg-white border-2 border-[#111318] text-center">
+                  <span className="text-[#111318]/70 font-bold block text-[9px]">LEARNED</span>
+                  <strong className="font-black text-[#111318]">{selfLearningState.totalRoundsLearned} rds</strong>
+                </div>
+                <div className="p-2 rounded-xl bg-white border-2 border-[#111318] text-center">
+                  <span className="text-[#111318]/70 font-bold block text-[9px]">U2 FIX</span>
+                  <strong className="font-black text-[#15803D]">
+                    {selfLearningState.cyclesTotal > 0
+                      ? `${Math.round(((selfLearningState.l1Wins + selfLearningState.l2Wins) / selfLearningState.cyclesTotal) * 100)}%`
+                      : `${backtestSummary?.bestUnder2FixRate ?? 79}%`}
+                  </strong>
+                </div>
+                <div className="p-2 rounded-xl bg-white border-2 border-[#111318] text-center">
+                  <span className="text-[#111318]/70 font-bold block text-[9px]">U3 FIX</span>
+                  <strong className="font-black text-[#B45309]">
+                    {selfLearningState.cyclesTotal > 0
+                      ? `${Math.round(((selfLearningState.l1Wins + selfLearningState.l2Wins + selfLearningState.l3Wins) / selfLearningState.cyclesTotal) * 100)}%`
+                      : `${backtestSummary?.bestUnder3FixRate ?? 90}%`}
+                  </strong>
+                </div>
+                <div className="p-2 rounded-xl bg-white border-2 border-[#111318] text-center">
+                  <span className="text-[#111318]/70 font-bold block text-[9px]">U5 SHIELD</span>
+                  <strong className="font-black text-[#0369A1]">
+                    {selfLearningState.cyclesTotal > 0
+                      ? `${Math.round(((selfLearningState.l1Wins + selfLearningState.l2Wins + selfLearningState.l3Wins + (selfLearningState.l4Wins || 0) + (selfLearningState.l5Wins || 0)) / selfLearningState.cyclesTotal) * 100)}%`
+                      : `${backtestSummary?.bestUnder5FixRate ?? 98}%`}
+                  </strong>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {geminiInsight?.ok ? (
+            <div className="space-y-1.5 text-[11px] bg-white rounded-2xl p-2.5 border-2 border-[#111318]">
+              <div className="flex flex-wrap items-center justify-between gap-1.5">
+                <span className="text-[#111318] whitespace-nowrap font-bold">
+                  Call:{' '}
+                  <span
+                    className={`px-2 py-0.5 rounded-full border border-[#111318] font-black ${
+                      geminiInsight.prediction === 'BIG' ? 'bg-[#F8CE3B]' : 'bg-[#38BDF8]'
+                    }`}
+                  >
+                    {geminiInsight.prediction} [{geminiInsight.singleDigit}]
+                  </span>{' '}
+                  ({geminiInsight.confidence}%)
+                </span>
+                <span className="px-2 py-0.5 rounded-full bg-[#FAF8F2] border border-[#111318] text-[#111318] font-black text-[10px] max-w-full truncate">
+                  {geminiInsight.detectedPattern}
+                </span>
+              </div>
+              <p className="text-[#111318]/80 text-[10px] font-semibold leading-relaxed">
+                {geminiInsight.analysisReason}
+              </p>
+            </div>
+          ) : (
+            <p className="text-[10px] font-bold text-[#111318]/85 leading-relaxed bg-white/85 rounded-xl p-2.5 border border-[#111318]">
+              {geminiInsight?.errorCode === 'QUOTA_COOLDOWN' ||
+              geminiInsight?.errorCode === 'RESOURCE_EXHAUSTED'
+                ? 'Gemini free daily quota paused — 34-Algo Length 3-10 Matrix + Mirror/Dragon/ZigZag/Staircase Shield + Self-Learning Booster active.'
+                : '34-Algo Length 3-10 Matrix + Mirror/Dragon/ZigZag/Staircase Anti-Bust Oracle + Self-Learning Booster synced.'}
+            </p>
+          )}
+        </div>
+      </div>
 
       {/* Responsive 2-Column Analytical Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">

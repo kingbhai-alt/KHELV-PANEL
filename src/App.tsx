@@ -1015,13 +1015,17 @@ export default function App() {
           geminiPredByPeriodRef.current.set(payload.targetPeriod, insight.prediction);
           const lvlNow = currentLossLevelRef.current;
           const geminiAgreed = insight.prediction === payload.selfLearnedPrediction;
+          const activeDragon3 = payload.patternFeatures.streakLength >= 3;
+          const geminiBreaksDragon =
+            activeDragon3 && insight.prediction !== payload.patternFeatures.streakSide;
           const quantConsensusWeak =
             fallbackConf < 91 &&
             payload.backtestSummary?.entrySignal !== 'SURESHOT_LOCK';
           const shouldAdoptGemini =
-            geminiAgreed ||
-            (lvlNow >= 2 && (insight.confidence ?? 0) >= 93) ||
-            (quantConsensusWeak && (insight.confidence ?? 0) >= 94);
+            !geminiBreaksDragon &&
+            (geminiAgreed ||
+              (lvlNow >= 2 && (insight.confidence ?? 0) >= 93) ||
+              (quantConsensusWeak && (insight.confidence ?? 0) >= 94));
 
           if (shouldAdoptGemini) {
             const fusedSize = insight.prediction;

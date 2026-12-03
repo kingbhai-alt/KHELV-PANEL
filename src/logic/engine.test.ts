@@ -479,8 +479,9 @@ test('Active Dragon streaks (3x, 4x, 5x) follow Dragon side without blind opposi
   const items = mergeWith500Dataset([], '1M');
   const baseNums = items.map((it) => Number(it.number));
   const basePeriods = items.map((it) => it.issueNumber);
+  const state = createInitialSelfLearningState('1M');
 
-  // Test 3x & 4x BIG Dragon and 3x & 4x SMALL Dragon
+  // Test 3x & 4x BIG Dragon and 3x & 4x SMALL Dragon at both L1 and L2
   for (const [streakNums, side] of [
     [[8, 7, 9, 2], 'BIG'] as const,
     [[8, 7, 9, 6, 1], 'BIG'] as const,
@@ -499,9 +500,11 @@ test('Active Dragon streaks (3x, 4x, 5x) follow Dragon side without blind opposi
     assert.equal(dtr.patternType, 'DRAGON');
     assert.equal(dtr.trendBias, side);
 
-    if (streakNums.filter((n) => get_big_small(n, false) === side).length >= 4) {
-      const pred = jujutsu_high_winning_predictor('202612020001', nums, null, 2, nums[0], false, basePeriods, [], true, 1);
-      assert.equal(pred.prediction, side, `4x+ Dragon ${side} must ride ${side}`);
+    for (const lvl of [1, 2] as const) {
+      const pred = jujutsu_high_winning_predictor('202612020001', nums, null, lvl, nums[0], false, basePeriods, [], true, lvl - 1);
+      assert.equal(pred.prediction, side, `Dragon ${side} at L${lvl} must ride ${side}`);
+      const boost = computeSelfLearningBoost(pred, nums, lvl, false, state, false);
+      assert.equal(boost.boostedPrediction, side, `Boosted Dragon ${side} at L${lvl} must ride ${side}`);
     }
   }
 });
