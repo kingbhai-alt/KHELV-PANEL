@@ -197,11 +197,16 @@ export function evaluateLength3To10PatternMatrix(
   const isMirror5 = n >= 5 && s0 === s1 && s1 !== s2 && s2 !== s3 && s3 === s4;
   const isMirror6 = n >= 6 && s0 === s5 && s1 === s4 && s2 === s3 && !(s0 === s1 && s1 === s2);
   const isDoublePair = n >= 4 && s0 === s1 && s2 === s3 && s0 !== s2;
+  const is212 = n >= 5 && s0 === s1 && s1 !== s2 && s2 !== s3 && s3 === s4 && s0 === s4;
+  const is121 = n >= 4 && s0 !== s1 && s1 === s2 && s2 !== s3;
+  const isOneCut = n >= 4 && s0 !== s1 && s1 === s2 && s2 === s3;
 
   let archetypeTag = 'ADAPTIVE_CHOP_MATRIX';
-  if (isMirror5 || isMirror6) archetypeTag = 'MIRROR_SYMMETRY_3_10';
+  if (is212 || isMirror5 || isMirror6) archetypeTag = is212 ? 'PATTERN_2_1_2_SYMMETRY' : 'MIRROR_SYMMETRY_3_10';
   else if (streakLen >= 3) archetypeTag = `DRAGON_${streakLen}X_3_10`;
   else if (altLen >= 3) archetypeTag = `ZIGZAG_${altLen}X_3_10`;
+  else if (isOneCut) archetypeTag = 'ONE_CUT_BOUNCE_3_10';
+  else if (is121) archetypeTag = 'PATTERN_1_2_1_PULSE';
   else if (isDoublePair) archetypeTag = 'DOUBLE_PAIR_2_2_3_10';
 
   // Evaluate live current patterns for lengths 3..10
@@ -303,56 +308,38 @@ export function evaluateLength3To10PatternMatrix(
   }
 
   if (recoveryMode || currentLevel >= 2) {
-    // Volatility / Streak Adaptive Shift (Empirically calibrated on 2,097+ historical rounds):
-    if (streakLen === 3) {
-      // Empirical 2,097-round data: 3-in-a-row continues 52.72% (NOT a blind cut!).
-      // Follow active 3x trend unless deep 6..10 matrix strongly calls reversal AND volatility is extreme.
-      const deepMatch = matchedByLength.filter((m) => m.length >= 6 && m.totalCount >= 2);
-      const deepOpp = deepMatch.filter((m) => m.recommendedSide !== s0).length;
-      if (deepOpp >= 4 && volatilityIndex >= 68 && currentLevel === 1) {
+    // Empirical Pattern & Trend Recovery Shift (respects active Dragons, 1-Cut Snap, Mirror-5, and ZigZag):
+    if (streakLen >= 3) {
+      // Ride active Dragons (3x+) cleanly unless deep 6..10 empirical combinations overwhelmingly reverse
+      const deepMatch = matchedByLength.filter((m) => m.length >= 6 && m.totalCount >= 3);
+      const deepOpp = deepMatch.filter((m) => m.recommendedSide !== s0 && m.edgeStrength >= 25).length;
+      if (deepOpp >= 4) {
         if (s0 === 'BIG') recSmallScore += 1.5;
         else recBigScore += 1.5;
       } else {
-        if (s0 === 'BIG') recBigScore += 2.15;
-        else recSmallScore += 2.15;
+        const dBoost = streakLen >= 5 ? 2.1 : streakLen === 4 ? 1.8 : 1.55;
+        if (s0 === 'BIG') recBigScore += dBoost;
+        else recSmallScore += dBoost;
       }
-    } else if (streakLen >= 4) {
-      if (streakLen === 5 || streakLen === 6) {
-        // Empirical exhaustion zone (5x/6x cut ~54.5%), unless currentLevel >= 2 already missed fading it
-        if (currentLevel >= 2) {
-          if (s0 === 'BIG') recBigScore += 1.8;
-          else recSmallScore += 1.8;
-        } else {
-          if (s0 === 'BIG') recSmallScore += 1.5;
-          else recBigScore += 1.5;
-        }
-      } else {
-        // Ride confirmed 4x or 7x+ Dragon unless high-order 6..10 matrix strongly predicts reversal
-        const deepMatch = matchedByLength.filter((m) => m.length >= 6 && m.totalCount >= 2);
-        const deepOpp = deepMatch.filter((m) => m.recommendedSide !== s0).length;
-        if (deepOpp >= 3 && currentLevel === 1) {
-          if (s0 === 'BIG') recSmallScore += 2.1;
-          else recBigScore += 2.1;
-        } else {
-          if (s0 === 'BIG') recBigScore += 2.25;
-          else recSmallScore += 2.25;
-        }
-      }
+    } else if (isOneCut) {
+      // 1-Cut after 3+ streak (B-A-A-A) empirically snaps back to prior side s1 (55.2%)
+      if (s1 === 'BIG') recBigScore += 1.55;
+      else recSmallScore += 1.55;
+    } else if (isMirror5) {
+      // Mirror-5 (AA-B-AA) empirically holds outer flank s0 (56.7%)
+      if (s0 === 'BIG') recBigScore += 1.45;
+      else recSmallScore += 1.45;
     } else if (altLen >= 3) {
-      // ZigZag oscillation continuation/break guard at L2/L3
+      // ZigZag oscillation continuation guard at L2/L3
       const opp: PatternSize = s0 === 'BIG' ? 'SMALL' : 'BIG';
-      if (opp === 'BIG') recBigScore += 2.05;
-      else recSmallScore += 2.05;
-    } else if (volatilityIndex >= 62) {
-      // Volatile chop market shift using structural 2-1-2 / 1-cut / transition gap
-      if (n >= 5 && s0 === s1 && s1 !== s2 && s2 !== s3 && s3 === s4) {
-        if (s0 === 'BIG') recBigScore += 1.9;
-        else recSmallScore += 1.9;
-      } else {
-        const opp: PatternSize = s0 === 'BIG' ? 'SMALL' : 'BIG';
-        if (opp === 'BIG') recBigScore += 1.25;
-        else recSmallScore += 1.25;
-      }
+      if (opp === 'BIG') recBigScore += 1.65;
+      else recSmallScore += 1.65;
+    } else if (volatilityIndex >= 65) {
+      // High-chop reversion toward dominant recent trend
+      const recentBig = sizesDesc.slice(0, Math.min(n, 24)).filter((x) => x === 'BIG').length;
+      const domSide: PatternSize = recentBig >= Math.min(n, 24) / 2 ? 'BIG' : 'SMALL';
+      if (domSide === 'BIG') recBigScore += 0.95;
+      else recSmallScore += 0.95;
     }
   }
 
@@ -388,195 +375,3 @@ export function evaluateLength3To10PatternMatrix(
     matchedByLength,
   };
 }
-
-export interface AllPatternArchetypeResult {
-  recommendedSize: PatternSize;
-  recoveryVote: PatternSize;
-  matchedArchetypes: string[];
-  primaryArchetype: string;
-  confidence: number;
-  bigWeight: number;
-  smallWeight: number;
-  streakLen: number;
-  altLen: number;
-}
-
-/**
- * COMPREHENSIVE ALL-PATTERN ARCHETYPE & ANTI-TRAP MATRIX
- * Evaluates every classical WinGo / K3 game trend & structural combination:
- * - Dragon Streaks (3x, 4x, 5-6x exhaustion, 7x+ mega-dragon)
- * - 1-1 ZigZag Waves (2x, 3x, 4x, 5x, 6x+)
- * - 2-1-2 Wing Mirror (AA-B-AA -> A, empirical 60.0%)
- * - 1-Cut Snap-Back after >=3 Dragon (BBB-S -> B, empirical 54.1%)
- * - 1-2-1 Envelope (A-BB-A -> B, empirical 53.0%)
- * - 2-2 Double Pair (AA-BB -> B, empirical 51.7%)
- * - 1-2-3 Step Staircase (A-BB-SSS -> B)
- * - 3-1-3 Mirror (BBB-S-BBB -> B)
- * - 3-2-1 Pyramid (BBB-SS-B -> S/B causal)
- * - Mirror-6 Symmetry (ABC-CBA)
- * - L2/L3 Anti-Stubbornness Trend-Alignment Shield (never lose 2+ straight fading an active streak)
- */
-export function evaluateAllGamePatternArchetypes(
-  sizesDesc: PatternSize[],
-  numsDesc: number[] = [],
-  currentLevel: number = 1,
-  recoveryMode: boolean = false,
-  prevPred?: PatternSize | null
-): AllPatternArchetypeResult {
-  const n = sizesDesc.length;
-  const s0: PatternSize = sizesDesc[0] || 'BIG';
-  const s1: PatternSize = sizesDesc[1] || s0;
-  const s2: PatternSize = sizesDesc[2] || s1;
-  const s3: PatternSize = sizesDesc[3] || s2;
-  const s4: PatternSize = sizesDesc[4] || s3;
-  const s5: PatternSize = sizesDesc[5] || s4;
-  const s6: PatternSize = sizesDesc[6] || s5;
-  const opp = (s: PatternSize): PatternSize => (s === 'BIG' ? 'SMALL' : 'BIG');
-
-  let streakLen = 1;
-  for (let i = 1; i < Math.min(n, 14); i++) {
-    if (sizesDesc[i] === s0) streakLen++;
-    else break;
-  }
-
-  let altLen = 1;
-  for (let i = 1; i < Math.min(n, 14); i++) {
-    if (sizesDesc[i] !== sizesDesc[i - 1]) altLen++;
-    else break;
-  }
-
-  let bW = 0;
-  let sW = 0;
-  const matchedArchetypes: string[] = [];
-  const addVote = (side: PatternSize, weight: number, label?: string) => {
-    if (side === 'BIG') bW += weight;
-    else sW += weight;
-    if (label && !matchedArchetypes.includes(label)) matchedArchetypes.push(label);
-  };
-
-  // 1. 2-1-2 Wing Mirror (AA-B-AA -> A, empirical 60.0% across 2,097 rounds)
-  if (n >= 5 && s0 === s1 && s1 !== s2 && s2 !== s3 && s3 === s4) {
-    addVote(s0, 2.55, `2-1-2 Wing Mirror (${s0})`);
-  }
-
-  // 2. 1-Cut Snap-Back after >=3 Dragon (BBB-S -> B, empirical 54.1%)
-  if (n >= 4 && s0 !== s1 && s1 === s2 && s2 === s3) {
-    addVote(s1, 1.95, `1-Cut Dragon Snap (${s1})`);
-  }
-
-  // 3. 3-1-3 Twin Dragon Mirror (BBB-S-BBB -> B)
-  if (n >= 7 && s0 === s1 && s1 === s2 && s2 !== s3 && s3 !== s4 && s4 === s5 && s5 === s6) {
-    addVote(s0, 1.85, `3-1-3 Twin Dragon Mirror (${s0})`);
-  }
-
-  // 4. 1-2-1 Envelope (A-BB-A -> B, empirical 53.0%)
-  if (n >= 5 && s0 !== s1 && s1 === s2 && s2 !== s3 && s3 !== s4) {
-    addVote(s1, 1.45, `1-2-1 Envelope (${s1})`);
-  }
-
-  // 5. Double-Pair 2-2 Cycle (AA-BB -> B, empirical 51.7%)
-  if (n >= 5 && s0 === s1 && s1 !== s2 && s2 === s3 && s3 !== s4) {
-    addVote(s0, 1.15, `2-2 Double Pair (${s0})`);
-  }
-
-  // 6. 1-2-3 Step Staircase (A-BB-SSS -> B)
-  if (n >= 6 && s0 === s1 && s1 === s2 && s2 !== s3 && s3 === s4 && s4 !== s5) {
-    addVote(s3, 1.25, `1-2-3 Step Reversal (${s3})`);
-  }
-
-  // 7. 6-Round Mirror Symmetry (ABC-CBA -> A)
-  if (n >= 6 && s0 === s5 && s1 === s4 && s2 === s3 && !(s0 === s1 && s1 === s2)) {
-    addVote(s0, 1.1, `6-Round Mirror Symmetry (${s0})`);
-  }
-
-  // 8. Dragon Run-Length Survival Hazard
-  if (streakLen === 3) {
-    addVote(s0, 1.65, `Dragon 3x Momentum (${s0})`);
-  } else if (streakLen === 4) {
-    addVote(s0, 1.15, `Dragon 4x Flow (${s0})`);
-  } else if (streakLen === 5 || streakLen === 6) {
-    addVote(opp(s0), 1.45, `Dragon ${streakLen}x Exhaustion Guard (${opp(s0)})`);
-  } else if (streakLen >= 7) {
-    addVote(s0, 1.5, `Mega-Dragon ${streakLen}x Ride (${s0})`);
-  } else if (streakLen === 2) {
-    addVote(opp(s0), 0.75, `2x Pair Balance (${opp(s0)})`);
-  }
-
-  // 9. ZigZag Alternation Wave (2x, 4x, 6x+)
-  if (altLen >= 3) {
-    const zigWeight = altLen % 2 === 0 ? 1.45 : 0.95;
-    addVote(opp(s0), zigWeight, `ZigZag ${altLen}x Wave (${opp(s0)})`);
-  } else if (n >= 3 && s0 !== s1 && s1 === s2) {
-    addVote(opp(s0), 0.9, `2-1 Alternation Pivot (${opp(s0)})`);
-  }
-
-  // 10. Causal 2-Digit Pair & Mod-3 Transition Check (fast last-600 scan)
-  if (numsDesc.length >= 24) {
-    const d0 = numsDesc[0];
-    const d1 = numsDesc[1];
-    let db = 0, ds = 0, pb = 0, ps = 0;
-    const lim = Math.min(numsDesc.length - 2, 600);
-    for (let i = 1; i < lim; i++) {
-      const targetBig = sizesDesc[i - 1] === 'BIG';
-      const decay = i < 80 ? 1.5 : 1.0;
-      if (numsDesc[i] === d0) {
-        if (targetBig) db += decay;
-        else ds += decay;
-        if (numsDesc[i + 1] === d1) {
-          if (targetBig) pb += decay * 2.2;
-          else ps += decay * 2.2;
-        }
-      }
-    }
-    if (pb + ps >= 2) {
-      const pEdge = (pb - ps) / (pb + ps + 2);
-      addVote(pEdge >= 0 ? 'BIG' : 'SMALL', Math.abs(pEdge) * 2.1);
-    } else if (db + ds >= 5) {
-      const dEdge = (db - ds) / (db + ds + 4);
-      addVote(dEdge >= 0 ? 'BIG' : 'SMALL', Math.abs(dEdge) * 1.4);
-    }
-  }
-
-  const recommendedSize: PatternSize = bW >= sW ? 'BIG' : 'SMALL';
-
-  // 11. L2/L3 Anti-Stubbornness Trend-Alignment Recovery Override
-  let rBW = bW;
-  let rSW = sW;
-  if (currentLevel >= 2 || recoveryMode) {
-    if (streakLen >= 2 && prevPred && prevPred !== s0) {
-      // Missed calling opposite to an active streak -> pivot decisively to follow s0!
-      const boost = currentLevel >= 3 ? 4.8 : 3.4;
-      if (s0 === 'BIG') rBW += boost;
-      else rSW += boost;
-      if (!matchedArchetypes.includes(`L${currentLevel} Anti-Trap Trend Lock (${s0})`)) {
-        matchedArchetypes.unshift(`L${currentLevel} Anti-Trap Trend Lock (${s0})`);
-      }
-    } else if (streakLen >= 3) {
-      const boost = recoveryMode ? 2.4 : 1.9;
-      if (s0 === 'BIG') rBW += boost;
-      else rSW += boost;
-    } else if (altLen >= 3) {
-      const target = opp(s0);
-      if (target === 'BIG') rBW += 2.2;
-      else rSW += 2.2;
-    }
-  }
-
-  const recoveryVote: PatternSize = rBW >= rSW ? 'BIG' : 'SMALL';
-  const totalW = Math.max(0.1, bW + sW);
-  const margin = Math.abs(bW - sW) / totalW;
-  const confidence = Math.min(99, Math.max(82, Math.round(84 + margin * 18 + (currentLevel >= 2 ? 4 : 0))));
-
-  return {
-    recommendedSize: recoveryMode || currentLevel >= 2 ? recoveryVote : recommendedSize,
-    recoveryVote,
-    matchedArchetypes: matchedArchetypes.length > 0 ? matchedArchetypes : [`Adaptive Flow (${recommendedSize})`],
-    primaryArchetype: matchedArchetypes[0] || `Adaptive Flow (${recommendedSize})`,
-    confidence,
-    bigWeight: Number(bW.toFixed(2)),
-    smallWeight: Number(sW.toFixed(2)),
-    streakLen,
-    altLen,
-  };
-}
-

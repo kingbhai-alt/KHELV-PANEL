@@ -3,11 +3,12 @@ import { KURMA_HISTORY_20261127 } from '../data/kurmaHistory20261127';
 import { LIVE_BATCH_20261127_NIGHT } from '../data/liveBatch20261127Night';
 import { LIVE_BATCH_20261128_29 } from '../data/liveBatch20261128_29';
 import { LIVE_BATCH_20261129_MID } from '../data/liveBatch20261129Mid';
+import { LIVE_BATCH_20261129_NIGHT } from '../data/liveBatch20261129Night';
 
 /**
  * WinGo Lottery Service
  * Connects to live WinGo Draw API (30S, 1M, TRX_1M, K3_1M modes)
- * Merges live API draws with the combined 1,100-round JaiClub + Kurma historical dataset & Cloud SQL DB records.
+ * Merges live API draws with the combined 2,697+ round JaiClub + Kurma + Live historical dataset & Cloud SQL DB records.
  */
 
 export interface DrawItem {
@@ -127,6 +128,10 @@ export function getLiveBatch20261129MidDrawItems(type: WinGoMode): DrawItem[] {
   return recordsToDrawItems(LIVE_BATCH_20261129_MID, type);
 }
 
+export function getLiveBatch20261129NightDrawItems(type: WinGoMode): DrawItem[] {
+  return recordsToDrawItems(LIVE_BATCH_20261129_NIGHT, type);
+}
+
 export function mergeWith500Dataset(liveItems: DrawItem[], type: WinGoMode): DrawItem[] {
   const map = new Map<string, DrawItem>();
   // 1. Populate with the existing JaiClub historical buffer
@@ -159,7 +164,13 @@ export function mergeWith500Dataset(liveItems: DrawItem[], type: WinGoMode): Dra
       map.set(midBatchItem.issueNumber, midBatchItem);
     }
   }
-  // 6. Overlay live API / DB items (live takes priority on matching period)
+  // 6. Integrate the 2026-11-29..30 10826..11425 600-round real 1-min batch (deduplicated by period)
+  for (const nightLateBatchItem of getLiveBatch20261129NightDrawItems(type)) {
+    if (nightLateBatchItem.issueNumber && !map.has(nightLateBatchItem.issueNumber)) {
+      map.set(nightLateBatchItem.issueNumber, nightLateBatchItem);
+    }
+  }
+  // 7. Overlay live API / DB items (live takes priority on matching period)
   for (const liveItem of liveItems) {
     if (liveItem.issueNumber) {
       map.set(liveItem.issueNumber, liveItem);
@@ -183,10 +194,11 @@ export async function fetchLiveDrawHistory(type: WinGoMode = '1M'): Promise<Draw
   const isK3 = isK3Game(type);
   const isTrx = isTrxGame(type);
 
-  // Try 1: Local server proxy (handles Referer, CORS, TRX, K3 & 500 dataset merge)
+  // Try 1: Local server proxy (handles Referer, CORS, TRX, K3 & full historical dataset merge)
   try {
     const res = await fetch(`/api/history?type=${type}&_t=${ts}`, {
       cache: 'no-store',
+      signal: typeof AbortSignal !== 'undefined' && 'timeout' in AbortSignal ? AbortSignal.timeout(3500) : undefined,
     });
     if (res.ok) {
       const json = await res.json();
@@ -219,6 +231,7 @@ export async function fetchLiveDrawHistory(type: WinGoMode = '1M'): Promise<Draw
       : `https://draw.ar-lottery01.com/WinGo/${type === '30S' ? 'WinGo_30S' : 'WinGo_1M'}/GetHistoryIssuePage.json?ts=${ts}`;
     const directRes = await fetch(directUrl, {
       cache: 'no-store',
+      signal: typeof AbortSignal !== 'undefined' && 'timeout' in AbortSignal ? AbortSignal.timeout(3500) : undefined,
       headers: {
         'Accept': 'application/json'
       }

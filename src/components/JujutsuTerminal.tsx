@@ -15,16 +15,22 @@ import {
   generateHardwareBoundKey,
 } from '../services/licenseService';
 import { PatternAnalysisPanel } from './PatternAnalysisPanel';
-import { ClusterVote, UserCalculationDetail, get_big_small, DynamicTrendRecognitionResult } from '../logic/jujutsuEngine';
+import {
+  ClusterVote,
+  UserCalculationDetail,
+  get_big_small,
+  DynamicTrendRecognitionResult,
+  PredictorTrendPatternResult,
+} from '../logic/jujutsuEngine';
 import { BacktestSummary } from '../logic/backtestEngine';
 import { BrandLogo } from './BrandLogo';
 import { GeminiLiveInsight } from '../services/aiService';
 import { SelfLearningState } from '../logic/aiSelfLearningEngine';
 import { PredictionRevealStage } from './PredictionRevealStage';
-import { PredictionDecoderOverlay } from './PredictionDecoderOverlay';
 import { PatternMomentumWidget } from './PatternMomentumWidget';
 import { MarketVolatilityHeatmap } from './MarketVolatilityHeatmap';
 import { CelebrationPopup } from './CelebrationPopup';
+import { GameBall3D } from './GameBall3D';
 import { getMuted, getVoiceEnabled, toggleMute, toggleVoice, sfx } from '../utils/audio';
 
 interface JujutsuTerminalProps {
@@ -38,6 +44,8 @@ interface JujutsuTerminalProps {
     predictedNumbers?: [number, number];
     confidence: number;
     rule?: string;
+    trendPattern?: PredictorTrendPatternResult;
+    conservativeMode?: boolean;
   };
   lastResult: LastResultInfo;
   history: HistoryLogRow[];
@@ -57,6 +65,7 @@ interface JujutsuTerminalProps {
   onResetStats?: () => void;
   onResetTargetRun?: () => void;
   decodeKey?: string;
+  isAppDecoderOpen?: boolean;
   geminiInsight?: GeminiLiveInsight | null;
   isGeminiLoading?: boolean;
   selfLearningState?: SelfLearningState | null;
@@ -86,6 +95,7 @@ export const JujutsuTerminal: React.FC<JujutsuTerminalProps> = ({
   totalRoundSeconds,
   onResetStats,
   decodeKey = '',
+  isAppDecoderOpen = false,
   geminiInsight = null,
   isGeminiLoading = false,
   selfLearningState = null,
@@ -95,7 +105,11 @@ export const JujutsuTerminal: React.FC<JujutsuTerminalProps> = ({
   recoveryMode = false,
   onToggleRecoveryMode,
 }) => {
+  // Legacy D3 heatmap widgets preserved in codebase without deletions, hidden from active UI
+  const SHOW_LEGACY_HEATMAPS = false;
+
   const [activeTab, setActiveTab] = useState<'hack' | 'pattern' | 'my'>('hack');
+  const [historyViewTab, setHistoryViewTab] = useState<'AI_LOG' | 'DRAWS'>('AI_LOG');
   const [showKeyModal, setShowKeyModal] = useState(false);
   const [showModeDropdown, setShowModeDropdown] = useState(false);
   const [remainingTimeStr, setRemainingTimeStr] = useState('');
@@ -105,7 +119,6 @@ export const JujutsuTerminal: React.FC<JujutsuTerminalProps> = ({
   const [baseUnitStake, setBaseUnitStake] = useState<number>(100);
   const [isMutedState, setIsMutedState] = useState<boolean>(() => getMuted());
   const [isVoiceOn, setIsVoiceOn] = useState<boolean>(() => getVoiceEnabled());
-  const [completedDecodeKey, setCompletedDecodeKey] = useState<string>('');
   const [selectedHistoryPopup, setSelectedHistoryPopup] = useState<HistoryLogRow | null>(null);
   const [adminTargetDevice, setAdminTargetDevice] = useState<string>('');
   const [adminDuration, setAdminDuration] = useState<'5M' | '1H' | '1D' | '7D' | '30D' | 'LIFETIME'>('7D');
@@ -118,16 +131,6 @@ export const JujutsuTerminal: React.FC<JujutsuTerminalProps> = ({
   } | null>(null);
   const [adminGenError, setAdminGenError] = useState<string>('');
   const [copiedGeneratedKey, setCopiedGeneratedKey] = useState<boolean>(false);
-
-  useEffect(() => {
-    if (!decodeKey) {
-      setCompletedDecodeKey('');
-    }
-  }, [decodeKey]);
-
-  const isDecoderOpen = Boolean(
-    decodeKey && currentPrediction.prediction !== '---' && decodeKey !== completedDecodeKey
-  );
 
   const handleCloseCelebration = useCallback(() => {
     setSelectedHistoryPopup(null);
@@ -223,6 +226,33 @@ export const JujutsuTerminal: React.FC<JujutsuTerminalProps> = ({
     });
   }, [historyWithPnl, historyFilter, historySearch]);
 
+  const filteredOfficialDraws = useMemo(() => {
+    const q = historySearch.trim().toLowerCase();
+    return drawItems.slice(0, 50).filter((item) => {
+      if (!q) return true;
+      const num = Number(item.number) || 0;
+      const sz = get_big_small(num, isK3).toLowerCase();
+      return (
+        item.issueNumber.toLowerCase().includes(q) ||
+        String(num).includes(q) ||
+        sz.includes(q)
+      );
+    });
+  }, [drawItems, historySearch, isK3]);
+
+  const showLivePendingRow = useMemo(() => {
+    if (!currentPrediction.period || currentPrediction.prediction === '---') return false;
+    if (historyFilter !== 'ALL') return false;
+    const alreadySettled = historyWithPnl.some((r) => r.period === currentPrediction.period);
+    if (alreadySettled) return false;
+    const q = historySearch.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      currentPrediction.period.toLowerCase().includes(q) ||
+      currentPrediction.prediction.toLowerCase().includes(q)
+    );
+  }, [currentPrediction, historyFilter, historyWithPnl, historySearch]);
+
   const handleExportCsv = () => {
     sfx.click();
     const headers = ['Period', 'Level', 'PredSize', 'SingleDigit', 'ActualNumber', 'ActualSize', 'Outcome', 'NetPnL_INR', 'Confidence', 'Time'];
@@ -303,73 +333,60 @@ export const JujutsuTerminal: React.FC<JujutsuTerminalProps> = ({
   const milestoneTargets = [10, 25, 50, 100];
 
   return (
-    <div className="w-full max-w-md lg:max-w-6xl mx-auto min-h-[100dvh] flex flex-col text-slate-100 select-none bg-[#040711] pb-20 lg:pb-8">
-      {/* 4.0-SECOND FRAMER MOTION CYBER-TERMINAL PREDICTION DECODING OVERLAY */}
-      <PredictionDecoderOverlay
-        isOpen={isDecoderOpen && !celebrationResult}
-        period={currentPrediction.period}
-        gameMode={formatModeTitle(gameMode)}
-        currentLevel={stats.currentLevel}
-        isK3={isK3}
-        datasetSize={backtestSummary?.datasetSize || drawItems.length}
-        bestUnder2Rate={backtestSummary?.bestUnder2FixRate}
-        bestUnder3Rate={backtestSummary?.bestUnder3FixRate}
-        bestUnder5Rate={backtestSummary?.bestUnder5FixRate}
-        durationMs={4000}
-        onComplete={() => setCompletedDecodeKey(decodeKey)}
-      />
-
-      {/* HYPER-PREMIUM GLASSMORPHISM WIN / LOSS / 9X JACKPOT OUTCOME OVERLAY */}
+    <div className="w-full max-w-md lg:max-w-6xl mx-auto min-h-[100dvh] flex flex-col text-[#111318] select-none pb-20 lg:pb-8">
+      {/* OUTCOME OVERLAY */}
       <CelebrationPopup
         result={selectedHistoryPopup || celebrationResult}
         baseStake={baseUnitStake}
+        isK3={isK3}
         onClose={handleCloseCelebration}
       />
 
       {/* =========================================================================
-          TOP COMMAND NAVIGATION & STATUS BAR
+          TOP COMMAND NAVIGATION & STATUS BAR (NEO-BRUTALIST CREAM / GOLD HEADER)
          ========================================================================= */}
-      <header className="sticky top-0 z-40 bg-[#040711]/95 backdrop-blur-xl border-b border-slate-800/80 px-3 sm:px-5 py-2.5">
+      <header className="sticky top-0 z-40 bg-[#FAF8F2]/95 backdrop-blur-sm border-b-2 border-[#111318] px-3 sm:px-5 py-2">
         <div className="flex items-center justify-between gap-2">
-          {/* Brand + Mode Switcher */}
+          {/* Brand + Live Status */}
           <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
-            <BrandLogo
-              alt="KHELV GAME PENEL"
-              className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl border border-sky-400/60 shadow-[0_0_16px_rgba(56,189,248,0.28)] shrink-0"
-            />
+            <div className="w-9 h-9 rounded-full border-2 border-[#111318] bg-[#111318] overflow-hidden shrink-0 shadow-[2px_2px_0px_#111318]">
+              <BrandLogo alt="KHELV GAME PENEL" className="w-full h-full rounded-full" />
+            </div>
             <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <h1 className="font-display font-black tracking-wider text-[11px] sm:text-sm text-white truncate whitespace-nowrap">
+              <div className="flex items-center gap-1.5">
+                <h1 className="font-display font-black tracking-tight text-xs sm:text-sm text-[#111318] truncate whitespace-nowrap uppercase">
                   KHELV GAME PENEL
                 </h1>
-                <span className="hidden sm:inline-flex text-[10px] px-2 py-0.5 rounded bg-emerald-950/90 text-emerald-300 font-mono font-bold border border-emerald-500/40 whitespace-nowrap">
+                <span className="hidden sm:inline-flex text-[9px] px-2 py-0.5 rounded-full bg-[#4ADE80] text-[#111318] font-mono font-black border border-[#111318] whitespace-nowrap">
                   UNLIMITED
                 </span>
               </div>
-              <div className="flex items-center gap-1.5 text-[10px] font-mono text-slate-400 tabular-nums whitespace-nowrap truncate">
-                <span className="flex items-center gap-1 text-emerald-400 font-semibold shrink-0">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+              <div className="flex items-center gap-1.5 text-[10px] font-mono text-[#111318] tabular-nums whitespace-nowrap truncate">
+                <span className="inline-flex items-center gap-1 font-black shrink-0">
+                  <span className="w-2 h-2 rounded-full bg-[#4ADE80] border border-[#111318]" />
                   <span className="sm:hidden">{isApiLive ? 'LIVE' : 'SYNC'}</span>
                   <span className="hidden sm:inline">{isApiLive ? 'LIVE SYNC' : 'BUFFER SYNC'}</span>
                 </span>
                 <span>·</span>
-                <span className="text-sky-300 font-bold">#{currentPrediction.period?.slice(-6) || '------'}</span>
+                <span className="font-black">#{currentPrediction.period?.slice(-6) || '------'}</span>
                 <span>·</span>
-                <span className="text-amber-300 font-bold">{formatTimer(remainingSeconds)}</span>
+                <span className="px-1.5 py-0.2 rounded bg-[#F8CE3B] border border-[#111318] font-black">
+                  {formatTimer(remainingSeconds)}
+                </span>
               </div>
             </div>
           </div>
 
           {/* Desktop Navigation Tabs */}
-          <nav className="hidden lg:flex items-center gap-1 bg-[#090e1d] p-1 rounded-xl border border-slate-800">
+          <nav className="hidden lg:flex items-center gap-1.5 bg-white p-1 rounded-full border-2 border-[#111318] shadow-[2px_2px_0px_#111318]">
             <button
               type="button"
               data-testid="tab-command-desk"
               onClick={() => setActiveTab('hack')}
-              className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+              className={`px-3.5 py-1.5 rounded-full text-xs font-black transition-all cursor-pointer ${
                 activeTab === 'hack'
-                  ? 'bg-sky-500/20 text-sky-300 border border-sky-400/40'
-                  : 'text-slate-400 hover:text-white'
+                  ? 'bg-[#F8CE3B] text-[#111318] border-2 border-[#111318]'
+                  : 'text-[#111318]/75 hover:text-[#111318]'
               }`}
             >
               Command Desk
@@ -378,10 +395,10 @@ export const JujutsuTerminal: React.FC<JujutsuTerminalProps> = ({
               type="button"
               data-testid="tab-pattern-lab"
               onClick={() => setActiveTab('pattern')}
-              className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+              className={`px-3.5 py-1.5 rounded-full text-xs font-black transition-all cursor-pointer ${
                 activeTab === 'pattern'
-                  ? 'bg-amber-500/20 text-amber-300 border border-amber-400/40'
-                  : 'text-slate-400 hover:text-white'
+                  ? 'bg-[#38BDF8] text-[#111318] border-2 border-[#111318]'
+                  : 'text-[#111318]/75 hover:text-[#111318]'
               }`}
             >
               Pattern &amp; Backtest Lab
@@ -390,10 +407,10 @@ export const JujutsuTerminal: React.FC<JujutsuTerminalProps> = ({
               type="button"
               data-testid="tab-system-ai"
               onClick={() => setActiveTab('my')}
-              className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+              className={`px-3.5 py-1.5 rounded-full text-xs font-black transition-all cursor-pointer ${
                 activeTab === 'my'
-                  ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/40'
-                  : 'text-slate-400 hover:text-white'
+                  ? 'bg-[#4ADE80] text-[#111318] border-2 border-[#111318]'
+                  : 'text-[#111318]/75 hover:text-[#111318]'
               }`}
             >
               System &amp; AI Memory
@@ -401,20 +418,20 @@ export const JujutsuTerminal: React.FC<JujutsuTerminalProps> = ({
           </nav>
 
           {/* Controls: Mode Dropdown + Audio/Voice + Key */}
-          <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
+          <div className="flex items-center gap-1.5 shrink-0">
             <div className="relative">
               <button
                 type="button"
                 data-testid="mode-switcher-btn"
                 onClick={() => setShowModeDropdown(!showModeDropdown)}
-                className="min-h-[34px] text-amber-300 hover:text-amber-200 font-mono text-[10px] sm:text-[11px] font-bold flex items-center gap-1 cursor-pointer bg-[#090e1d] px-2 sm:px-2.5 py-1 rounded-lg border border-slate-800 whitespace-nowrap"
+                className="min-h-[34px] bg-[#F8CE3B] hover:bg-[#f2c324] text-[#111318] font-mono text-[10px] sm:text-[11px] font-black flex items-center gap-1 cursor-pointer px-2.5 py-1 rounded-xl nb-btn whitespace-nowrap"
               >
                 <span>{formatModeTitle(gameMode)}</span>
-                <span className="text-[9px] text-slate-400">▼</span>
+                <span className="text-[9px]">▼</span>
               </button>
 
               {showModeDropdown && (
-                <div className="absolute top-full right-0 mt-1.5 z-50 bg-[#0b1122] border border-sky-500/40 rounded-xl p-1.5 shadow-2xl min-w-[160px] space-y-1">
+                <div className="absolute top-full right-0 mt-2 z-50 bg-white border-2 border-[#111318] shadow-[4px_4px_0px_#111318] rounded-2xl p-1.5 min-w-[172px] space-y-1">
                   {availableModes.map((m) => (
                     <button
                       key={m}
@@ -423,10 +440,10 @@ export const JujutsuTerminal: React.FC<JujutsuTerminalProps> = ({
                         onSwitchMode(m);
                         setShowModeDropdown(false);
                       }}
-                      className={`w-full text-left px-3 py-2 rounded-lg text-xs font-bold font-mono transition-colors cursor-pointer ${
+                      className={`w-full text-left px-3 py-2 rounded-xl text-xs font-black font-mono transition-colors cursor-pointer ${
                         gameMode === m
-                          ? 'bg-sky-500/20 text-sky-300 border border-sky-500/40'
-                          : 'text-slate-300 hover:bg-slate-800'
+                          ? 'bg-[#F8CE3B] text-[#111318] border-2 border-[#111318]'
+                          : 'text-[#111318] hover:bg-[#FAF8F2]'
                       }`}
                     >
                       {formatModeTitle(m)}
@@ -440,7 +457,7 @@ export const JujutsuTerminal: React.FC<JujutsuTerminalProps> = ({
               type="button"
               onClick={handleToggleMute}
               title={isMutedState ? 'Unmute SFX' : 'Mute SFX'}
-              className="hidden sm:flex min-h-[34px] px-2 rounded-lg bg-[#090e1d] border border-slate-800 text-[11px] font-mono text-slate-300 hover:text-white items-center cursor-pointer whitespace-nowrap"
+              className="hidden sm:flex min-h-[34px] px-2.5 rounded-xl bg-white hover:bg-[#FAF8F2] nb-btn text-[11px] font-mono font-black text-[#111318] items-center cursor-pointer whitespace-nowrap"
             >
               {isMutedState ? 'SFX OFF' : 'SFX ON'}
             </button>
@@ -449,7 +466,7 @@ export const JujutsuTerminal: React.FC<JujutsuTerminalProps> = ({
               type="button"
               onClick={handleToggleVoice}
               title="Toggle Voice Cues"
-              className="hidden md:flex min-h-[34px] px-2 rounded-lg bg-[#090e1d] border border-slate-800 text-[11px] font-mono text-slate-300 hover:text-white items-center cursor-pointer whitespace-nowrap"
+              className="hidden md:flex min-h-[34px] px-2.5 rounded-xl bg-white hover:bg-[#FAF8F2] nb-btn text-[11px] font-mono font-black text-[#111318] items-center cursor-pointer whitespace-nowrap"
             >
               {isVoiceOn ? 'VOICE ON' : 'VOICE OFF'}
             </button>
@@ -457,7 +474,7 @@ export const JujutsuTerminal: React.FC<JujutsuTerminalProps> = ({
             <button
               type="button"
               onClick={() => setShowKeyModal(!showKeyModal)}
-              className="min-h-[34px] text-[10px] text-sky-300 hover:text-sky-200 font-mono px-2 sm:px-2.5 py-1 rounded-lg bg-sky-950/40 border border-sky-500/35 cursor-pointer flex items-center gap-1 tabular-nums whitespace-nowrap"
+              className="min-h-[34px] text-[10px] text-[#111318] font-mono font-black px-2.5 py-1 rounded-xl bg-[#38BDF8] hover:bg-[#22b1f2] nb-btn cursor-pointer flex items-center gap-1 tabular-nums whitespace-nowrap"
             >
               <span className="sm:hidden">{licenseSession?.tier || 'VIP'}</span>
               <span className="hidden sm:inline">{remainingTimeStr || 'VIP'}</span>
@@ -465,24 +482,24 @@ export const JujutsuTerminal: React.FC<JujutsuTerminalProps> = ({
           </div>
         </div>
 
-        {/* Thin Round Countdown Progress Line */}
-        <div className="mt-2 h-1 w-full rounded-full bg-slate-900 overflow-hidden">
+        {/* Tactile Round Countdown Progress Bar */}
+        <div className="mt-2 h-2 w-full rounded-full bg-white border border-[#111318] overflow-hidden">
           <div
-            className="h-full bg-gradient-to-r from-sky-500 via-emerald-400 to-amber-400 transition-[width] duration-300"
+            className="h-full bg-[#4ADE80] transition-[width] duration-300"
             style={{ width: `${roundProgressPct}%` }}
           />
         </div>
 
         {showKeyModal && (
-          <div className="mt-2 p-2.5 rounded-xl bg-[#090e1d] border border-slate-700 text-xs font-mono flex items-center justify-between gap-2 shadow-xl">
-            <div className="truncate">
-              <span className="text-emerald-400 font-bold">DEVICE LOCKED: </span>
-              <span className="text-slate-300">{licenseSession?.deviceId}</span>
+          <div className="mt-2 p-2.5 rounded-2xl bg-white border-2 border-[#111318] shadow-[3px_3px_0px_#111318] text-xs font-mono flex items-center justify-between gap-2">
+            <div className="truncate text-[#111318]">
+              <span className="font-black">DEVICE LOCKED: </span>
+              <span className="font-bold">{licenseSession?.deviceId}</span>
             </div>
             <button
               type="button"
               onClick={onLogoutKey}
-              className="px-3 py-1.5 bg-red-950/80 hover:bg-red-900 border border-red-500/40 text-red-200 text-[11px] font-bold rounded-lg cursor-pointer shrink-0"
+              className="px-3 py-1.5 bg-[#FF7597] hover:bg-[#ff5f87] nb-btn text-[#111318] text-[11px] font-black rounded-xl cursor-pointer shrink-0"
             >
               Change Key
             </button>
@@ -494,19 +511,19 @@ export const JujutsuTerminal: React.FC<JujutsuTerminalProps> = ({
           VIEW 1: COMMAND DESK (2-COLUMN ON DESKTOP, STACKED ON MOBILE)
          ========================================================================= */}
       {activeTab === 'hack' && (
-        <main className="flex-1 p-3 sm:p-5 space-y-3 sm:space-y-4">
-          {/* UNLIMITED CONTINUOUS ENGINE BANNER (ZERO 10-WIN LIMIT) */}
+        <main className="flex-1 p-3 sm:p-5 space-y-3.5 sm:space-y-4">
+          {/* UNLIMITED CONTINUOUS ENGINE BANNER */}
           <section
             data-testid="unlimited-engine-banner"
-            className="rounded-2xl bg-[#090e1d] border border-emerald-500/30 p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
+            className="rounded-2xl bg-[#111318] border-2 border-[#111318] shadow-[4px_4px_0px_#111318] p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-[#FAF8F2]"
           >
             <div className="flex items-center gap-2.5 flex-wrap">
-              <span className="px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-300 font-mono text-[10px] font-black border border-emerald-500/40">
+              <span className="px-2.5 py-1 rounded-full bg-[#4ADE80] text-[#111318] font-mono text-[10px] font-black border border-[#111318]">
                 UNLIMITED CONTINUOUS WINS
               </span>
-              <span className="text-xs font-mono text-slate-300 tabular-nums">
-                Session Wins: <strong className="text-white">{stats.wins}</strong> · Best Streak:{' '}
-                <strong className="text-amber-300">{stats.bestStreak}</strong>
+              <span className="text-xs font-mono text-[#FAF8F2] tabular-nums">
+                Session Wins: <strong className="text-[#4ADE80]">{stats.wins}</strong> · Best Streak:{' '}
+                <strong className="text-[#F8CE3B]">{stats.bestStreak}</strong>
               </span>
               <div className="flex items-center gap-1 font-mono text-[10px] tabular-nums">
                 {milestoneTargets.map((m) => {
@@ -514,10 +531,10 @@ export const JujutsuTerminal: React.FC<JujutsuTerminalProps> = ({
                   return (
                     <span
                       key={m}
-                      className={`px-1.5 py-0.5 rounded border ${
+                      className={`px-2 py-0.5 rounded-full font-black ${
                         hit
-                          ? 'bg-amber-500/20 border-amber-400/60 text-amber-300 font-bold'
-                          : 'bg-slate-950 border-slate-800 text-slate-500'
+                          ? 'bg-[#F8CE3B] text-[#111318]'
+                          : 'bg-white/10 text-white/60 border border-white/15'
                       }`}
                     >
                       {m}W
@@ -537,16 +554,16 @@ export const JujutsuTerminal: React.FC<JujutsuTerminalProps> = ({
                     sfx.click();
                     onToggleRecoveryMode();
                   }}
-                  className={`px-2.5 py-1 rounded-lg font-bold border cursor-pointer transition-colors ${
+                  className={`px-2.5 py-1 rounded-xl font-black border-2 cursor-pointer transition-all ${
                     recoveryMode
-                      ? 'bg-rose-500/25 text-rose-200 border-rose-400/70 shadow-[0_0_16px_rgba(244,63,94,0.25)]'
-                      : 'bg-slate-900/90 text-slate-300 border-slate-700 hover:border-rose-400/50 hover:text-rose-200'
+                      ? 'bg-[#FF7597] text-[#111318] border-[#FAF8F2]'
+                      : 'bg-white text-[#111318] border-[#FAF8F2] hover:bg-[#FEF3C7]'
                   }`}
                 >
                   {recoveryMode ? 'Recovery Mode: ON (Aggressive Shift)' : 'Recovery Mode: OFF'}
                 </button>
               )}
-              <span className="text-slate-400">Signal Mode:</span>
+              <span className="text-white/75">Signal Mode:</span>
               <button
                 type="button"
                 onClick={() =>
@@ -554,10 +571,8 @@ export const JujutsuTerminal: React.FC<JujutsuTerminalProps> = ({
                     prev === 'UNLIMITED' ? 'SURESHOT_FILTER' : 'UNLIMITED'
                   )
                 }
-                className={`px-2.5 py-1 rounded-lg font-bold border cursor-pointer transition-colors ${
-                  signalMode === 'UNLIMITED'
-                    ? 'bg-sky-500/20 text-sky-300 border-sky-400/50'
-                    : 'bg-amber-500/20 text-amber-300 border-amber-400/50'
+                className={`px-2.5 py-1 rounded-xl font-black border-2 border-[#FAF8F2] cursor-pointer transition-colors text-[#111318] ${
+                  signalMode === 'UNLIMITED' ? 'bg-[#38BDF8]' : 'bg-[#F8CE3B]'
                 }`}
               >
                 {signalMode === 'UNLIMITED' ? 'Unlimited Stream (All Rds)' : 'Sureshot >=4/5 Filter'}
@@ -567,18 +582,18 @@ export const JujutsuTerminal: React.FC<JujutsuTerminalProps> = ({
 
           {/* 2-COLUMN COMMAND GRID */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-            {/* LEFT COLUMN: 4s Decoder Prediction + Official Tape + Gemini AI + ROI Calculator */}
+            {/* LEFT COLUMN: 4s Decoder Prediction + Official Tape + Gemini AI */}
             <div className="lg:col-span-5 space-y-3.5">
               {signalMode === 'SURESHOT_FILTER' &&
                 backtestSummary &&
                 backtestSummary.entrySignal === 'WAIT_OPTIONAL' &&
                 stats.currentLevel === 1 && (
-                  <div className="p-2.5 rounded-xl bg-amber-950/45 border border-amber-400/50 text-amber-200 text-xs font-mono flex items-center justify-between">
+                  <div className="p-2.5 rounded-2xl bg-[#FEF3C7] border-2 border-[#111318] shadow-[3px_3px_0px_#111318] text-[#111318] text-xs font-mono font-bold flex items-center justify-between">
                     <span>Split 50/50 Window — Optional Wait advised (Sureshot Filter active)</span>
                     <button
                       type="button"
                       onClick={() => setSignalMode('UNLIMITED')}
-                      className="underline text-amber-300 font-bold ml-2 shrink-0 cursor-pointer"
+                      className="underline font-black ml-2 shrink-0 cursor-pointer"
                     >
                       Override
                     </button>
@@ -597,18 +612,20 @@ export const JujutsuTerminal: React.FC<JujutsuTerminalProps> = ({
                 rule={currentPrediction.rule}
                 backtestSummary={backtestSummary}
                 decodeKey={decodeKey}
-                isDecodingOverlayActive={isDecoderOpen || Boolean(celebrationResult)}
+                isDecodingOverlayActive={Boolean(isAppDecoderOpen || celebrationResult)}
                 baseStake={baseUnitStake}
                 recoveryMode={recoveryMode}
+                trendPattern={currentPrediction.trendPattern}
+                conservativeMode={currentPrediction.conservativeMode}
               />
 
-              {/* LIVE OFFICIAL DRAW TAPE (LAST 16 OFFICIAL RESULTS) */}
-              <div className="rounded-2xl bg-[#090e1d] border border-slate-800/90 p-3">
-                <div className="flex items-center justify-between text-[11px] font-mono mb-2">
-                  <span className="font-bold text-slate-200 uppercase tracking-wider">
+              {/* LIVE OFFICIAL DRAW TAPE (LAST 16 OFFICIAL RESULTS WITH 3D GAME BALLS) */}
+              <div className="rounded-[24px] bg-white border-2 border-[#111318] shadow-[4px_4px_0px_#111318] p-3.5">
+                <div className="flex items-center justify-between text-[11px] font-mono mb-2.5">
+                  <span className="font-black text-[#111318] uppercase tracking-wider">
                     Official Draw Tape (Latest 16)
                   </span>
-                  <span className="text-slate-400 tabular-nums">
+                  <span className="px-2 py-0.5 rounded-full bg-[#FAF8F2] border border-[#111318] font-bold text-[#111318] tabular-nums">
                     Pool: {drawItems.length} Rds
                   </span>
                 </div>
@@ -621,22 +638,25 @@ export const JujutsuTerminal: React.FC<JujutsuTerminalProps> = ({
                       <div
                         key={`${item.issueNumber}-${idx}`}
                         title={`#${item.issueNumber}: ${num} (${sz})`}
-                        className={`rounded-lg py-1.5 px-1 text-center border font-mono ${
+                        className={`rounded-xl py-1.5 px-1 flex flex-col items-center justify-center gap-1 border-2 border-[#111318] font-mono ${
                           idx === 0
-                            ? 'ring-1 ring-sky-400 bg-sky-950/40 border-sky-400/70'
-                            : isBig
-                            ? 'bg-[#1a0d16] border-[#ff4d6d]/35'
-                            : 'bg-[#081c17] border-[#10b981]/35'
+                            ? 'bg-[#F8CE3B] shadow-[2px_2px_0px_#111318]'
+                            : 'bg-[#FAF8F2]'
                         }`}
                       >
+                        <GameBall3D
+                          value={num}
+                          size="xs"
+                          isK3={isK3}
+                          activeRing={idx === 0}
+                        />
                         <div
-                          className={`text-xs font-black ${
-                            isBig ? 'text-[#ff4d6d]' : 'text-[#10b981]'
+                          className={`text-[9px] font-black leading-none px-1 rounded ${
+                            isBig
+                              ? 'bg-[#F8CE3B] text-[#111318]'
+                              : 'bg-[#38BDF8] text-[#111318]'
                           }`}
                         >
-                          {item.number}
-                        </div>
-                        <div className="text-[8px] text-slate-400 font-bold">
                           {isBig ? 'B' : 'S'}
                         </div>
                       </div>
@@ -646,30 +666,30 @@ export const JujutsuTerminal: React.FC<JujutsuTerminalProps> = ({
               </div>
 
               {/* GEMINI 4 HYDROGEN + SELF-LEARNING AI CARD */}
-              <div className="rounded-2xl bg-[#090e1d] border border-violet-500/35 p-3 font-mono text-xs tabular-nums">
-                <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-                  <div className="font-display font-extrabold text-violet-300 tracking-wide text-xs sm:text-[13px]">
+              <div className="rounded-[24px] bg-[#F3E8FF] border-2 border-[#111318] shadow-[4px_4px_0px_#111318] p-3.5 font-mono text-xs tabular-nums text-[#111318]">
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+                  <div className="font-display font-black text-[#111318] tracking-wide text-xs sm:text-[13px] uppercase">
                     GEMINI AI · SELF-LEARNING ORACLE
                   </div>
                   <div className="flex items-center gap-1.5 shrink-0">
                     {isGeminiLoading ? (
-                      <span className="px-2 py-0.5 rounded bg-violet-500/20 text-violet-200 border border-violet-400/40 text-[10px] whitespace-nowrap">
+                      <span className="px-2 py-0.5 rounded-full bg-[#F8CE3B] text-[#111318] border border-[#111318] text-[10px] font-black whitespace-nowrap">
                         THINKING...
                       </span>
                     ) : geminiInsight?.ok ? (
-                      <span className="px-2 py-0.5 rounded bg-emerald-950 text-emerald-300 border border-emerald-500/40 text-[10px] font-bold whitespace-nowrap">
+                      <span className="px-2 py-0.5 rounded-full bg-[#4ADE80] text-[#111318] border border-[#111318] text-[10px] font-black whitespace-nowrap">
                         LIVE {geminiInsight.latencyMs ? `${geminiInsight.latencyMs}ms` : ''}
                       </span>
                     ) : (
-                      <span className="px-2 py-0.5 rounded bg-sky-950 text-sky-300 border border-sky-500/40 text-[10px] font-bold whitespace-nowrap">
-                        29-ALGO QUANT ACTIVE
+                      <span className="px-2 py-0.5 rounded-full bg-[#38BDF8] text-[#111318] border border-[#111318] text-[10px] font-black whitespace-nowrap">
+                        34-ALGO QUANT ACTIVE
                       </span>
                     )}
                     {onAskGeminiNow && !isGeminiLoading && (
                       <button
                         type="button"
                         onClick={onAskGeminiNow}
-                        className="px-2 py-0.5 rounded bg-violet-950 hover:bg-violet-900 text-violet-200 border border-violet-500/40 text-[10px] cursor-pointer whitespace-nowrap"
+                        className="px-2.5 py-0.5 rounded-full bg-white hover:bg-[#F8CE3B] nb-btn text-[#111318] text-[10px] font-black cursor-pointer whitespace-nowrap"
                       >
                         Sync AI
                       </button>
@@ -678,30 +698,30 @@ export const JujutsuTerminal: React.FC<JujutsuTerminalProps> = ({
                 </div>
 
                 {selfLearningState && (
-                  <div className="grid grid-cols-4 gap-1.5 text-[10px] mb-2">
-                    <div className="p-1.5 rounded-lg bg-[#050814] border border-slate-800 text-center">
-                      <span className="text-slate-400 block text-[9px]">LEARNED</span>
-                      <strong className="text-sky-300">{selfLearningState.totalRoundsLearned} rds</strong>
+                  <div className="grid grid-cols-4 gap-1.5 text-[10px] mb-2.5">
+                    <div className="p-2 rounded-xl bg-white border-2 border-[#111318] text-center">
+                      <span className="text-[#111318]/70 font-bold block text-[9px]">LEARNED</span>
+                      <strong className="font-black text-[#111318]">{selfLearningState.totalRoundsLearned} rds</strong>
                     </div>
-                    <div className="p-1.5 rounded-lg bg-[#050814] border border-slate-800 text-center">
-                      <span className="text-slate-400 block text-[9px]">U2 FIX</span>
-                      <strong className="text-emerald-400">
+                    <div className="p-2 rounded-xl bg-white border-2 border-[#111318] text-center">
+                      <span className="text-[#111318]/70 font-bold block text-[9px]">U2 FIX</span>
+                      <strong className="font-black text-[#15803D]">
                         {selfLearningState.cyclesTotal > 0
                           ? `${Math.round(((selfLearningState.l1Wins + selfLearningState.l2Wins) / selfLearningState.cyclesTotal) * 100)}%`
                           : `${backtestSummary?.bestUnder2FixRate ?? 79}%`}
                       </strong>
                     </div>
-                    <div className="p-1.5 rounded-lg bg-[#050814] border border-slate-800 text-center">
-                      <span className="text-slate-400 block text-[9px]">U3 FIX</span>
-                      <strong className="text-amber-300">
+                    <div className="p-2 rounded-xl bg-white border-2 border-[#111318] text-center">
+                      <span className="text-[#111318]/70 font-bold block text-[9px]">U3 FIX</span>
+                      <strong className="font-black text-[#B45309]">
                         {selfLearningState.cyclesTotal > 0
                           ? `${Math.round(((selfLearningState.l1Wins + selfLearningState.l2Wins + selfLearningState.l3Wins) / selfLearningState.cyclesTotal) * 100)}%`
                           : `${backtestSummary?.bestUnder3FixRate ?? 90}%`}
                       </strong>
                     </div>
-                    <div className="p-1.5 rounded-lg bg-[#050814] border border-slate-800 text-center">
-                      <span className="text-slate-400 block text-[9px]">U5 SHIELD</span>
-                      <strong className="text-emerald-300">
+                    <div className="p-2 rounded-xl bg-white border-2 border-[#111318] text-center">
+                      <span className="text-[#111318]/70 font-bold block text-[9px]">U5 SHIELD</span>
+                      <strong className="font-black text-[#0369A1]">
                         {selfLearningState.cyclesTotal > 0
                           ? `${Math.round(((selfLearningState.l1Wins + selfLearningState.l2Wins + selfLearningState.l3Wins + (selfLearningState.l4Wins || 0) + (selfLearningState.l5Wins || 0)) / selfLearningState.cyclesTotal) * 100)}%`
                           : `${backtestSummary?.bestUnder5FixRate ?? 98}%`}
@@ -711,74 +731,74 @@ export const JujutsuTerminal: React.FC<JujutsuTerminalProps> = ({
                 )}
 
                 {geminiInsight?.ok ? (
-                  <div className="space-y-1.5 text-[11px] bg-[#050814] rounded-xl p-2.5 border border-slate-800">
+                  <div className="space-y-1.5 text-[11px] bg-white rounded-2xl p-2.5 border-2 border-[#111318]">
                     <div className="flex flex-wrap items-center justify-between gap-1.5">
-                      <span className="text-slate-200 whitespace-nowrap">
+                      <span className="text-[#111318] whitespace-nowrap font-bold">
                         Call:{' '}
-                        <strong
-                          className={
-                            geminiInsight.prediction === 'BIG' ? 'text-[#ff4d6d]' : 'text-[#10b981]'
-                          }
+                        <span
+                          className={`px-2 py-0.5 rounded-full border border-[#111318] font-black ${
+                            geminiInsight.prediction === 'BIG' ? 'bg-[#F8CE3B]' : 'bg-[#38BDF8]'
+                          }`}
                         >
                           {geminiInsight.prediction} [{geminiInsight.singleDigit}]
-                        </strong>{' '}
+                        </span>{' '}
                         ({geminiInsight.confidence}%)
                       </span>
-                      <span className="px-2 py-0.5 rounded bg-violet-950/70 border border-violet-500/30 text-violet-300 font-bold text-[10px] max-w-full truncate">
+                      <span className="px-2 py-0.5 rounded-full bg-[#FAF8F2] border border-[#111318] text-[#111318] font-black text-[10px] max-w-full truncate">
                         {geminiInsight.detectedPattern}
                       </span>
                     </div>
-                    <p className="text-slate-400 text-[10px] leading-relaxed">
+                    <p className="text-[#111318]/80 text-[10px] font-semibold leading-relaxed">
                       {geminiInsight.analysisReason}
                     </p>
                   </div>
                 ) : (
-                  <p className="text-[10px] text-slate-400 leading-relaxed">
+                  <p className="text-[10px] font-bold text-[#111318]/85 leading-relaxed bg-white/80 rounded-xl p-2 border border-[#111318]">
                     {geminiInsight?.errorCode === 'QUOTA_COOLDOWN' ||
                     geminiInsight?.errorCode === 'RESOURCE_EXHAUSTED'
-                      ? 'Gemini free daily quota paused — 32-Algo All-Pattern + Length 3-10 Matrix + Anti-Trap L2/L3 Shield active.'
-                      : '32-Algo All-Pattern + Length 3-10 Matrix + Anti-Trap L2/L3 Shield + Self-Learning Booster synced.'}
+                      ? 'Gemini free daily quota paused — 34-Algo Length 3-10 Matrix + Mirror/Dragon/ZigZag/Staircase Shield + Self-Learning Booster active.'
+                      : '34-Algo Length 3-10 Matrix + Mirror/Dragon/ZigZag/Staircase Anti-Bust Oracle + Self-Learning Booster synced.'}
                   </p>
                 )}
               </div>
             </div>
 
-            {/* RIGHT COLUMN: Telemetry Ribbon + Upgraded Live History Ledger */}
+            {/* RIGHT COLUMN: Telemetry Ribbon + Neo-Brutalist Live Prediction History Card */}
             <div className="lg:col-span-7 space-y-3.5">
               {/* Session Metrics Ribbon */}
               <div className="grid grid-cols-3 sm:grid-cols-6 gap-2 text-center font-mono tabular-nums">
-                <div className="p-2.5 rounded-xl bg-[#090e1d] border border-emerald-500/35">
-                  <div className="text-[10px] text-slate-400 uppercase font-sans font-semibold">Wins</div>
-                  <div className="text-base font-black text-emerald-400">{stats.wins}</div>
+                <div className="p-2.5 rounded-2xl bg-[#DCFCE7] border-2 border-[#111318] shadow-[3px_3px_0px_#111318]">
+                  <div className="text-[10px] text-[#111318] uppercase font-sans font-black">Wins</div>
+                  <div className="text-base font-black text-[#111318]">{stats.wins}</div>
                 </div>
-                <div className="p-2.5 rounded-xl bg-[#090e1d] border border-red-500/35">
-                  <div className="text-[10px] text-slate-400 uppercase font-sans font-semibold">Losses</div>
-                  <div className="text-base font-black text-red-400">{stats.losses}</div>
+                <div className="p-2.5 rounded-2xl bg-[#FFE4EA] border-2 border-[#111318] shadow-[3px_3px_0px_#111318]">
+                  <div className="text-[10px] text-[#111318] uppercase font-sans font-black">Losses</div>
+                  <div className="text-base font-black text-[#111318]">{stats.losses}</div>
                 </div>
-                <div className="p-2.5 rounded-xl bg-[#090e1d] border border-sky-500/35">
-                  <div className="text-[10px] text-slate-400 uppercase font-sans font-semibold">Win Rate</div>
-                  <div className="text-base font-black text-sky-400">{stats.winRate.toFixed(1)}%</div>
+                <div className="p-2.5 rounded-2xl bg-[#E0F2FE] border-2 border-[#111318] shadow-[3px_3px_0px_#111318]">
+                  <div className="text-[10px] text-[#111318] uppercase font-sans font-black">Win Rate</div>
+                  <div className="text-base font-black text-[#111318]">{stats.winRate.toFixed(1)}%</div>
                 </div>
-                <div className="p-2.5 rounded-xl bg-[#090e1d] border border-amber-500/35">
-                  <div className="text-[10px] text-slate-400 uppercase font-sans font-semibold">9X Hits</div>
-                  <div className="text-base font-black text-amber-300">{stats.singleJackpotHits || 0}</div>
+                <div className="p-2.5 rounded-2xl bg-[#FEF3C7] border-2 border-[#111318] shadow-[3px_3px_0px_#111318]">
+                  <div className="text-[10px] text-[#111318] uppercase font-sans font-black">9X Hits</div>
+                  <div className="text-base font-black text-[#111318]">{stats.singleJackpotHits || 0}</div>
                 </div>
-                <div className="p-2.5 rounded-xl bg-[#090e1d] border border-slate-800">
-                  <div className="text-[10px] text-slate-400 uppercase font-sans font-semibold">
+                <div className="p-2.5 rounded-2xl bg-white border-2 border-[#111318] shadow-[3px_3px_0px_#111318]">
+                  <div className="text-[10px] text-[#111318] uppercase font-sans font-black">
                     {(stats.level4Wins || 0) + (stats.level5Wins || 0) > 0 ? 'L1-L5 Wins' : 'L1 / L2 / L3'}
                   </div>
-                  <div className="text-xs font-black text-slate-200 mt-1">
+                  <div className="text-xs font-black text-[#111318] mt-1">
                     {stats.level1Wins}/{stats.level2Wins}/{stats.level3Wins}
                     {(stats.level4Wins || 0) + (stats.level5Wins || 0) > 0
                       ? `/${stats.level4Wins || 0}/${stats.level5Wins || 0}`
                       : ''}
                   </div>
                 </div>
-                <div className="p-2.5 rounded-xl bg-[#090e1d] border border-slate-800">
-                  <div className="text-[10px] text-slate-400 uppercase font-sans font-semibold">Est P/L</div>
+                <div className="p-2.5 rounded-2xl bg-white border-2 border-[#111318] shadow-[3px_3px_0px_#111318]">
+                  <div className="text-[10px] text-[#111318] uppercase font-sans font-black">Est P/L</div>
                   <div
                     className={`text-sm font-black mt-0.5 ${
-                      sessionNetPnl >= 0 ? 'text-emerald-400' : 'text-red-400'
+                      sessionNetPnl >= 0 ? 'text-[#15803D]' : 'text-[#BE123C]'
                     }`}
                   >
                     {sessionNetPnl >= 0 ? '+' : '-'}₹{Math.abs(sessionNetPnl)}
@@ -786,46 +806,89 @@ export const JujutsuTerminal: React.FC<JujutsuTerminalProps> = ({
                 </div>
               </div>
 
-              {/* D3 PATTERN MOMENTUM & LIVE TREND STABILITY HEATMAP WIDGET */}
-              <PatternMomentumWidget
-                drawItems={drawItems}
-                gameMode={gameMode}
-                dtrAnalysis={dtrAnalysis}
-                backtestSummary={backtestSummary}
-                clusterVotes={clusterVotes}
-                className="mb-3.5 shadow-xl"
-                defaultExpanded={false}
-              />
+              {/* Legacy D3 Heatmaps preserved in codebase, hidden cleanly from UI */}
+              {SHOW_LEGACY_HEATMAPS && (
+                <>
+                  <PatternMomentumWidget
+                    drawItems={drawItems}
+                    gameMode={gameMode}
+                    dtrAnalysis={dtrAnalysis}
+                    backtestSummary={backtestSummary}
+                    clusterVotes={clusterVotes}
+                    className="mb-3.5 shadow-xl"
+                    defaultExpanded={false}
+                  />
+                  <MarketVolatilityHeatmap
+                    drawItems={drawItems}
+                    gameMode={gameMode}
+                    dtrAnalysis={dtrAnalysis}
+                    backtestSummary={backtestSummary}
+                    className="mb-3.5 shadow-xl"
+                    defaultExpanded={true}
+                  />
+                </>
+              )}
 
-              {/* D3 50-ROUND MARKET VOLATILITY & FREQUENCY VELOCITY HEATMAP */}
-              <MarketVolatilityHeatmap
-                drawItems={drawItems}
-                gameMode={gameMode}
-                dtrAnalysis={dtrAnalysis}
-                backtestSummary={backtestSummary}
-                className="mb-3.5 shadow-xl"
-                defaultExpanded={true}
-              />
-
-              {/* Upgraded Glassmorphic Live Prediction History Command Card */}
-              <div className="rounded-2xl bg-[#090e1d]/75 backdrop-blur-xl ring-1 ring-white/10 border border-sky-500/25 p-3.5 shadow-[0_24px_64px_rgba(0,0,0,0.65)] flex flex-col">
-                <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-                  <div>
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <h2 className="font-display font-extrabold text-sm sm:text-base text-white">
-                        Live Prediction History Ledger
-                      </h2>
-                      <span className="px-2 py-0.5 rounded-md bg-emerald-500/15 border border-emerald-400/40 text-emerald-300 font-mono text-[10px] font-bold tabular-nums">
-                        U2 Fix {sessionUnder2Pct}%
-                      </span>
-                    </div>
-                    <p className="text-[11px] font-mono text-slate-400 mt-0.5">
-                      Tap any settled round to inspect Win / Loss / 9X Jackpot card
-                    </p>
+              {/* =====================================================================
+                  LIVE PREDICTION HISTORY CARD (EXACT NEO-BRUTALIST SCREENSHOT #3 LOOK)
+                 ===================================================================== */}
+              <div
+                data-testid="live-prediction-history-card"
+                className="rounded-[26px] bg-white border-2 border-[#111318] shadow-[5px_5px_0px_#111318] p-3.5 sm:p-5 flex flex-col text-[#111318]"
+              >
+                {/* Header Row: Title + AI LOG | DRAWS Pill Toggle */}
+                <div className="flex flex-wrap items-center justify-between gap-2.5 mb-3">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <h2 className="font-display font-black text-sm sm:text-base text-[#111318] tracking-wide uppercase">
+                      LIVE PREDICTION HISTORY
+                    </h2>
+                    <span className="px-2 py-0.5 rounded-full bg-[#4ADE80] border border-[#111318] text-[#111318] font-mono text-[10px] font-black tabular-nums">
+                      U2 Fix {sessionUnder2Pct}%
+                    </span>
                   </div>
 
-                  <div className="flex items-center gap-1.5 font-mono text-[10px]">
-                    <label className="flex items-center gap-1 bg-[#050814]/90 border border-slate-800 rounded-lg px-2 py-1 text-slate-300">
+                  {/* Segmented Capsule Toggle: AI LOG | DRAWS */}
+                  <div className="inline-flex items-center p-0.5 rounded-full bg-white border-2 border-[#111318] shadow-[2px_2px_0px_#111318]">
+                    <button
+                      type="button"
+                      data-testid="history-toggle-ai-log"
+                      onClick={() => {
+                        sfx.click();
+                        setHistoryViewTab('AI_LOG');
+                      }}
+                      className={`px-3 py-1 rounded-full text-[11px] font-display font-black uppercase tracking-wide transition-all cursor-pointer ${
+                        historyViewTab === 'AI_LOG'
+                          ? 'bg-[#F8CE3B] text-[#111318] border border-[#111318]'
+                          : 'text-[#111318]/70 hover:text-[#111318]'
+                      }`}
+                    >
+                      AI LOG
+                    </button>
+                    <button
+                      type="button"
+                      data-testid="history-toggle-draws"
+                      onClick={() => {
+                        sfx.click();
+                        setHistoryViewTab('DRAWS');
+                      }}
+                      className={`px-3 py-1 rounded-full text-[11px] font-display font-black uppercase tracking-wide transition-all cursor-pointer ${
+                        historyViewTab === 'DRAWS'
+                          ? 'bg-[#F8CE3B] text-[#111318] border border-[#111318]'
+                          : 'text-[#111318]/70 hover:text-[#111318]'
+                      }`}
+                    >
+                      DRAWS
+                    </button>
+                  </div>
+                </div>
+
+                {/* Action Strip: Base Stake + Export CSV + Reset */}
+                <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 mb-2.5 border-b-2 border-dashed border-[#CBD5E1] font-mono text-[10px]">
+                  <span className="text-[#64748B] font-bold">
+                    Tap any settled round to inspect Win / Loss / 9X popup
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <label className="flex items-center gap-1 bg-[#FAF8F2] border-2 border-[#111318] rounded-xl px-2 py-1 text-[#111318] font-bold">
                       <span>Base ₹</span>
                       <input
                         type="number"
@@ -833,14 +896,14 @@ export const JujutsuTerminal: React.FC<JujutsuTerminalProps> = ({
                         step={10}
                         value={baseUnitStake}
                         onChange={(e) => setBaseUnitStake(Math.max(10, Number(e.target.value) || 100))}
-                        className="w-12 bg-transparent text-white font-bold outline-none tabular-nums"
+                        className="w-11 bg-transparent text-[#111318] font-black outline-none tabular-nums"
                       />
                     </label>
                     <button
                       type="button"
                       onClick={handleExportCsv}
                       disabled={filteredHistory.length === 0}
-                      className="min-h-[30px] px-2.5 py-1 rounded-lg bg-sky-950/60 hover:bg-sky-900/70 border border-sky-500/40 text-sky-300 font-bold cursor-pointer disabled:opacity-40"
+                      className="min-h-[30px] px-2.5 py-1 rounded-xl bg-[#38BDF8] hover:bg-[#22b1f2] nb-btn text-[#111318] font-black cursor-pointer disabled:bg-[#E2E8F0] disabled:text-[#475569] disabled:shadow-none disabled:cursor-not-allowed"
                     >
                       Export CSV
                     </button>
@@ -848,7 +911,7 @@ export const JujutsuTerminal: React.FC<JujutsuTerminalProps> = ({
                       <button
                         type="button"
                         onClick={onResetStats}
-                        className="min-h-[30px] px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-300 font-bold cursor-pointer"
+                        className="min-h-[30px] px-2.5 py-1 rounded-xl bg-[#FAF8F2] hover:bg-[#FFE4EA] nb-btn text-[#111318] font-black cursor-pointer"
                       >
                         Reset
                       </button>
@@ -857,9 +920,9 @@ export const JujutsuTerminal: React.FC<JujutsuTerminalProps> = ({
                 </div>
 
                 {/* Recent 10 Outcome Strip */}
-                {historyWithPnl.length > 0 && (
+                {historyViewTab === 'AI_LOG' && historyWithPnl.length > 0 && (
                   <div className="flex items-center gap-1.5 mb-3 overflow-x-auto pb-1 font-mono text-[10px] tabular-nums">
-                    <span className="text-slate-400 shrink-0">L10:</span>
+                    <span className="text-[#111318] font-black shrink-0">L10:</span>
                     {historyWithPnl.slice(0, 10).map((r, i) => {
                       const isJp = r.outcome === 'JACKPOT' || r.isSingleHit;
                       const isW = r.outcome === 'WIN' || isJp;
@@ -868,15 +931,15 @@ export const JujutsuTerminal: React.FC<JujutsuTerminalProps> = ({
                           key={`chip-${r.period}-${i}`}
                           type="button"
                           onClick={() => setSelectedHistoryPopup(r)}
-                          className={`px-2 py-0.5 rounded-md font-bold border shrink-0 cursor-pointer ${
+                          className={`px-2 py-0.5 rounded-full font-black border-2 border-[#111318] shrink-0 cursor-pointer text-[#111318] ${
                             isJp
-                              ? 'bg-amber-500/20 text-amber-300 border-amber-400/50'
+                              ? 'bg-[#F8CE3B]'
                               : isW
-                              ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40'
-                              : 'bg-red-500/15 text-red-300 border-red-500/40'
+                              ? 'bg-[#4ADE80]'
+                              : 'bg-[#FF7597]'
                           }`}
                         >
-                          {isJp ? '9X' : isW ? `W·L${r.level || 1}` : 'L'}
+                          {isJp ? '★9X' : isW ? `W·L${r.level || 1}` : 'LOSS'}
                         </button>
                       );
                     })}
@@ -885,45 +948,51 @@ export const JujutsuTerminal: React.FC<JujutsuTerminalProps> = ({
 
                 {/* Search + Filter Toolbar */}
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
-                  <div className="flex items-center gap-1 overflow-x-auto pb-1 sm:pb-0 text-[10px] font-mono font-bold">
-                    {(['ALL', 'WIN', 'JACKPOT', 'LOSS', 'L2L3'] as const).map((f) => (
-                      <button
-                        key={f}
-                        type="button"
-                        onClick={() => setHistoryFilter(f)}
-                        className={`min-h-[30px] px-2.5 py-1 rounded-lg transition-colors cursor-pointer whitespace-nowrap border ${
-                          historyFilter === f
-                            ? 'bg-sky-500/20 text-sky-300 border-sky-400/50'
-                            : 'bg-[#050814]/90 text-slate-400 border-slate-800 hover:text-white'
-                        }`}
-                      >
-                        {f === 'ALL'
-                          ? `All (${history.length})`
-                          : f === 'WIN'
-                          ? `Wins (${stats.wins})`
-                          : f === 'JACKPOT'
-                          ? `9X (${stats.jackpots})`
-                          : f === 'LOSS'
-                          ? `Loss (${stats.losses})`
-                          : 'L2-L5 Rec'}
-                      </button>
-                    ))}
-                  </div>
+                  {historyViewTab === 'AI_LOG' ? (
+                    <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-mono font-black">
+                      {(['ALL', 'WIN', 'JACKPOT', 'LOSS', 'L2L3'] as const).map((f) => (
+                        <button
+                          key={f}
+                          type="button"
+                          onClick={() => setHistoryFilter(f)}
+                          className={`min-h-[32px] px-2.5 py-1 rounded-full transition-colors cursor-pointer whitespace-nowrap border-2 border-[#111318] ${
+                            historyFilter === f
+                              ? 'bg-[#F8CE3B] text-[#111318] shadow-[2px_2px_0px_#111318]'
+                              : 'bg-[#FAF8F2] text-[#111318] hover:bg-white'
+                          }`}
+                        >
+                          {f === 'ALL'
+                            ? `All (${history.length})`
+                            : f === 'WIN'
+                            ? `Wins (${stats.wins})`
+                            : f === 'JACKPOT'
+                            ? `9X (${stats.jackpots})`
+                            : f === 'LOSS'
+                            ? `Loss (${stats.losses})`
+                            : 'L2-L5 Rec'}
+                        </button>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="text-[11px] font-mono font-black text-[#111318]">
+                      Showing Latest {filteredOfficialDraws.length} Official {formatModeTitle(gameMode)} Draws
+                    </div>
+                  )}
 
-                  <div className="relative sm:w-56">
+                  <div className="relative sm:w-52">
                     <input
                       type="text"
                       value={historySearch}
                       onChange={(e) => setHistorySearch(e.target.value)}
                       placeholder="Search period or digit..."
-                      className="w-full min-h-[32px] px-3 pr-7 py-1 rounded-lg bg-[#050814]/90 border border-slate-800 focus:border-sky-400 outline-none text-xs font-mono text-white placeholder-slate-500"
+                      className="w-full min-h-[34px] px-3 pr-7 py-1 rounded-xl bg-[#FAF8F2] border-2 border-[#111318] focus:bg-white outline-none text-xs font-mono font-bold text-[#111318] placeholder-[#64748B]"
                     />
                     {historySearch && (
                       <button
                         type="button"
                         onClick={() => setHistorySearch('')}
                         aria-label="Clear search"
-                        className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white text-xs font-mono cursor-pointer"
+                        className="absolute right-2 top-1/2 -translate-y-1/2 text-[#111318] text-xs font-mono font-black cursor-pointer"
                       >
                         ×
                       </button>
@@ -931,106 +1000,209 @@ export const JujutsuTerminal: React.FC<JujutsuTerminalProps> = ({
                   </div>
                 </div>
 
-                {/* Table Header */}
-                <div className="grid grid-cols-5 text-[10px] font-mono font-bold uppercase tracking-wider text-slate-400 px-2.5 py-2 border-y border-slate-800/90 bg-[#050814]/90 rounded-t-xl">
-                  <div>Period</div>
-                  <div className="text-center">Signal</div>
-                  <div className="text-center">Drawn</div>
-                  <div className="text-center">Net P/L</div>
-                  <div className="text-right">Result</div>
+                {/* 4-Column Header Matching Reference Screenshot #3 */}
+                <div className="grid grid-cols-4 text-[11px] font-mono font-black uppercase tracking-wider text-[#64748B] px-2 py-2 border-b-2 border-[#111318]">
+                  <div>PERIOD</div>
+                  <div className="text-center">
+                    {historyViewTab === 'AI_LOG' ? 'PREDICTED' : 'ACTUAL'}
+                  </div>
+                  <div className="text-center">BALL</div>
+                  <div className="text-right">STATUS</div>
                 </div>
 
-                {/* Animated Rows */}
-                <div className="divide-y divide-slate-800/60 max-h-[480px] overflow-y-auto scrollbar-thin">
-                  {filteredHistory.length === 0 ? (
-                    <div className="py-12 text-center text-slate-400 text-xs font-mono space-y-1.5">
-                      <div>
-                        {history.length === 0
-                          ? `Listening for live round #${currentPrediction.period || ''} settlement...`
-                          : 'No history records match your current filter.'}
-                      </div>
-                      <div className="text-[11px] text-slate-500">
-                        Continuous unlimited tracking active — every completed round settles automatically.
-                      </div>
-                    </div>
-                  ) : (
-                    <AnimatePresence initial={false}>
-                      {filteredHistory.map((row, index) => {
-                        const shortPeriod = row.period.length > 6 ? row.period.slice(-6) : row.period;
-                        const isBig = row.pred === 'BIG';
-                        const isSingleHit =
-                          row.isSingleHit ||
-                          (row.singleJackpotDigit !== undefined &&
-                            String(row.singleJackpotDigit) === String(row.number));
-                        const isWin = row.outcome === 'WIN' || row.outcome === 'JACKPOT';
+                {/* Rows */}
+                {historyViewTab === 'AI_LOG' ? (
+                  <div className="divide-y divide-dashed divide-[#CBD5E1] max-h-[500px] overflow-y-auto scrollbar-thin">
+                    {/* Live Active Pending Row at Top (Matches #51812 | SMALL | • | • LIVE) */}
+                    {showLivePendingRow && (
+                      <div className="grid grid-cols-4 items-center py-3 px-2 font-mono tabular-nums bg-[#FAF8F2]/60">
+                        <div className="min-w-0 pr-1">
+                          <div className="font-black text-sm text-[#111318] truncate">
+                            #{currentPrediction.period.slice(-5)}
+                          </div>
+                          <div className="text-[10px] text-[#64748B] truncate">
+                            {currentPrediction.period}
+                          </div>
+                        </div>
 
-                        return (
-                          <motion.button
-                            key={`${row.period}-${index}`}
-                            type="button"
-                            layout
-                            initial={{ opacity: 0, y: -8 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            exit={{ opacity: 0 }}
-                            transition={{ duration: 0.22 }}
-                            onClick={() => setSelectedHistoryPopup(row)}
-                            className="w-full text-left grid grid-cols-5 items-center py-2.5 px-2.5 text-xs font-mono tabular-nums hover:bg-white/[0.04] transition-colors cursor-pointer"
+                        <div className="flex justify-center">
+                          <span
+                            className={`px-3.5 py-1 rounded-full border-2 border-[#111318] shadow-[2px_2px_0px_#111318] font-display font-black text-xs text-[#111318] ${
+                              isAppDecoderOpen
+                                ? 'bg-[#FAF8F2]'
+                                : currentPrediction.prediction === 'BIG'
+                                ? 'bg-[#F8CE3B]'
+                                : 'bg-[#38BDF8]'
+                            }`}
                           >
-                            <div className="min-w-0 pr-1">
-                              <div className="font-bold text-slate-200 truncate">#{shortPeriod}</div>
-                              <div className="text-[10px] text-slate-400 truncate">
-                                L{row.level || 1} · {row.time}
-                              </div>
-                            </div>
+                            {isAppDecoderOpen ? 'SCAN' : currentPrediction.prediction}
+                          </span>
+                        </div>
 
-                            <div className="text-center">
-                              <span
-                                className={`font-black ${
-                                  isBig ? 'text-[#ff4d6d]' : 'text-[#10b981]'
-                                }`}
-                              >
-                                {row.pred}
-                              </span>
-                              {row.singleJackpotDigit !== undefined && (
-                                <div className="text-[10px] text-amber-300 font-bold">
-                                  [{row.singleJackpotDigit}] · {row.confidence}%
+                        <div className="flex justify-center">
+                          <span className="w-8 h-8 rounded-full bg-[#F8CE3B] border-2 border-[#111318] shadow-[0_2px_0_#111318] inline-flex items-center justify-center font-black text-base text-[#111318]">
+                            •
+                          </span>
+                        </div>
+
+                        <div className="flex justify-end">
+                          <span className="px-3 py-1 rounded-full bg-[#F8CE3B] border-2 border-[#111318] shadow-[2px_2px_0px_#111318] font-display font-black text-xs text-[#111318] whitespace-nowrap">
+                            • LIVE
+                          </span>
+                        </div>
+                      </div>
+                    )}
+
+                    {filteredHistory.length === 0 && !showLivePendingRow ? (
+                      <div className="py-12 text-center text-[#64748B] text-xs font-mono space-y-1.5">
+                        <div className="font-bold text-[#111318]">
+                          {history.length === 0
+                            ? `Listening for live round #${currentPrediction.period || ''} settlement...`
+                            : 'No history records match your current filter.'}
+                        </div>
+                        <div className="text-[11px]">
+                          Continuous unlimited tracking active — every completed round settles automatically.
+                        </div>
+                      </div>
+                    ) : (
+                      <AnimatePresence initial={false}>
+                        {filteredHistory.map((row, index) => {
+                          const shortPeriod = row.period.length > 5 ? row.period.slice(-5) : row.period;
+                          const isBig = row.pred === 'BIG';
+                          const isSingleHit =
+                            row.isSingleHit ||
+                            (row.singleJackpotDigit !== undefined &&
+                              String(row.singleJackpotDigit) === String(row.number));
+                          const isWin = row.outcome === 'WIN' || row.outcome === 'JACKPOT';
+
+                          return (
+                            <motion.button
+                              key={`${row.period}-${index}`}
+                              type="button"
+                              layout
+                              initial={{ opacity: 0, y: -8 }}
+                              animate={{ opacity: 1, y: 0 }}
+                              exit={{ opacity: 0 }}
+                              transition={{ duration: 0.22 }}
+                              onClick={() => setSelectedHistoryPopup(row)}
+                              className="w-full text-left grid grid-cols-4 items-center py-3 px-2 font-mono tabular-nums transition-colors cursor-pointer hover:bg-[#FAF8F2]"
+                            >
+                              <div className="min-w-0 pr-1">
+                                <div className="font-black text-sm text-[#111318] truncate">
+                                  #{shortPeriod}
                                 </div>
-                              )}
-                            </div>
+                                <div className="text-[10px] text-[#64748B] truncate">
+                                  {row.period}
+                                </div>
+                                <div
+                                  className={`text-[9px] font-black mt-0.5 ${
+                                    row.pnl >= 0 ? 'text-[#15803D]' : 'text-[#BE123C]'
+                                  }`}
+                                >
+                                  L{row.level || 1} · {row.pnl >= 0 ? '+' : '-'}₹{Math.abs(row.pnl)}
+                                </div>
+                              </div>
 
-                            <div className="text-center">
-                              <span className="px-2 py-0.5 rounded bg-[#050814]/90 border border-slate-800 text-sky-300 font-bold">
-                                {row.number} ({row.result[0]})
-                              </span>
-                            </div>
+                              <div className="flex flex-col items-center justify-center gap-0.5">
+                                <span
+                                  className={`px-3.5 py-1 rounded-full border-2 border-[#111318] shadow-[2px_2px_0px_#111318] font-display font-black text-xs text-[#111318] ${
+                                    isBig ? 'bg-[#F8CE3B]' : 'bg-[#38BDF8]'
+                                  }`}
+                                >
+                                  {row.pred}
+                                </span>
+                                {row.singleJackpotDigit !== undefined && (
+                                  <span className="text-[9px] font-bold text-[#64748B]">
+                                    9X:[{row.singleJackpotDigit}]
+                                  </span>
+                                )}
+                              </div>
 
-                            <div
-                              className={`text-center font-bold ${
-                                row.pnl >= 0 ? 'text-emerald-400' : 'text-red-400'
+                              <div className="flex items-center justify-center">
+                                <GameBall3D
+                                  value={Number(row.number) || 0}
+                                  size="sm"
+                                  isK3={isK3}
+                                  jackpotGlow={isSingleHit}
+                                />
+                              </div>
+
+                              <div className="flex justify-end">
+                                <motion.span
+                                  initial={{ scale: 0.88 }}
+                                  animate={{ scale: 1 }}
+                                  transition={{ type: 'spring', stiffness: 420, damping: 20 }}
+                                  className={`inline-flex items-center justify-center px-3 py-1 rounded-full font-display font-black text-xs border-2 border-[#111318] shadow-[2px_2px_0px_#111318] text-[#111318] whitespace-nowrap ${
+                                    isSingleHit
+                                      ? 'bg-[#F8CE3B]'
+                                      : isWin
+                                      ? 'bg-[#4ADE80]'
+                                      : 'bg-[#FF7597]'
+                                  }`}
+                                >
+                                  {isSingleHit ? '★ 9X' : isWin ? '★ WIN' : 'LOSS'}
+                                </motion.span>
+                              </div>
+                            </motion.button>
+                          );
+                        })}
+                      </AnimatePresence>
+                    )}
+                  </div>
+                ) : (
+                  <div className="divide-y divide-dashed divide-[#CBD5E1] max-h-[500px] overflow-y-auto scrollbar-thin">
+                    {filteredOfficialDraws.map((item, idx) => {
+                      const num = Number(item.number) || 0;
+                      const sz = get_big_small(num, isK3);
+                      const isBig = sz === 'BIG';
+                      const shortPeriod =
+                        item.issueNumber.length > 5
+                          ? item.issueNumber.slice(-5)
+                          : item.issueNumber;
+                      const isViolet = !isK3 && (num === 0 || num === 5);
+
+                      return (
+                        <div
+                          key={`${item.issueNumber}-${idx}`}
+                          className="grid grid-cols-4 items-center py-2.5 px-2 font-mono tabular-nums"
+                        >
+                          <div className="min-w-0 pr-1">
+                            <div className="font-black text-sm text-[#111318] truncate">
+                              #{shortPeriod}
+                            </div>
+                            <div className="text-[10px] text-[#64748B] truncate">
+                              {item.issueNumber}
+                            </div>
+                          </div>
+
+                          <div className="flex justify-center">
+                            <span
+                              className={`px-3.5 py-1 rounded-full border-2 border-[#111318] shadow-[2px_2px_0px_#111318] font-display font-black text-xs text-[#111318] ${
+                                isBig ? 'bg-[#F8CE3B]' : 'bg-[#38BDF8]'
                               }`}
                             >
-                              {row.pnl >= 0 ? '+' : '-'}₹{Math.abs(row.pnl)}
-                            </div>
+                              {sz}
+                            </span>
+                          </div>
 
-                            <div className="text-right">
-                              <span
-                                className={`inline-block px-2 py-0.5 rounded-md text-[10px] font-black border ${
-                                  isSingleHit
-                                    ? 'bg-amber-500/20 text-amber-300 border-amber-400/50 shadow-[0_0_12px_rgba(245,158,11,0.25)]'
-                                    : isWin
-                                    ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40'
-                                    : 'bg-red-500/15 text-red-300 border-red-500/40'
-                                }`}
-                              >
-                                {isSingleHit ? '9X HIT' : row.outcome}
-                              </span>
-                            </div>
-                          </motion.button>
-                        );
-                      })}
-                    </AnimatePresence>
-                  )}
-                </div>
+                          <div className="flex justify-center">
+                            <GameBall3D value={num} size="sm" isK3={isK3} />
+                          </div>
+
+                          <div className="flex justify-end">
+                            <span
+                              className={`px-2.5 py-1 rounded-full border-2 border-[#111318] font-display font-black text-[10px] text-[#111318] ${
+                                isViolet ? 'bg-[#D8B4FE]' : 'bg-[#FAF8F2]'
+                              }`}
+                            >
+                              {isViolet ? 'VIOLET' : idx === 0 ? 'LATEST' : 'SETTLED'}
+                            </span>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
             </div>
           </div>
@@ -1038,7 +1210,7 @@ export const JujutsuTerminal: React.FC<JujutsuTerminalProps> = ({
       )}
 
       {/* =========================================================================
-          VIEW 2: PATTERN & 1,099+ BACKTEST LAB
+          VIEW 2: PATTERN & BACKTEST LAB
          ========================================================================= */}
       {activeTab === 'pattern' && (
         <PatternAnalysisPanel
@@ -1057,30 +1229,30 @@ export const JujutsuTerminal: React.FC<JujutsuTerminalProps> = ({
           VIEW 3: SYSTEM ARCHITECTURE & SELF-LEARNING AI MEMORY
          ========================================================================= */}
       {activeTab === 'my' && (
-        <main className="flex-1 p-3 sm:p-5 grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
-          <div className="rounded-2xl bg-[#090e1d] border border-sky-500/35 p-4 shadow-xl">
-            <h2 className="font-display font-extrabold text-white text-base mb-1.5">
+        <main className="flex-1 p-3 sm:p-5 grid grid-cols-1 lg:grid-cols-2 gap-4 items-start text-[#111318]">
+          <div className="rounded-[24px] bg-white border-2 border-[#111318] shadow-[4px_4px_0px_#111318] p-4 sm:p-5">
+            <h2 className="font-display font-black text-[#111318] text-base mb-1.5 uppercase">
               KHELV GAME PENEL · QUANT CORE ARCHITECTURE
             </h2>
-            <p className="text-xs text-slate-400 leading-relaxed mb-3">
-              2,880,000+ Consensus Nodes synchronized with historical rounds, 29 mathematical algorithms (including 4,080 Length 3–10 Size Matrix + Mirror, Dragon &amp; ZigZag Shield), 170,000 real calculations, and unlimited continuous win routing.
+            <p className="text-xs text-[#111318]/80 leading-relaxed mb-3 font-medium">
+              3,136,000+ Consensus Nodes synchronized with 2,697+ historical rounds, 34 mathematical algorithms (including 4,080 Length 3–10 Size Matrix + Mirror, Dragon, ZigZag &amp; Staircase Shield), 170,000 real calculations, and unlimited continuous win routing.
             </p>
-            <div className="space-y-1.5 text-xs font-mono tabular-nums">
+            <div className="space-y-2 text-xs font-mono tabular-nums">
               {[
-                ['Consensus Clusters', '19 Clusters / 2,880,000 Nodes'],
-                ['Backtest Ensemble', '29 Algorithms (Length 3-10 + DTR Shield)'],
+                ['Consensus Clusters', '20 Clusters / 3,136,000+ Nodes'],
+                ['Backtest Ensemble', '34 Algorithms (Length 3-10 + DTR Shield)'],
                 ['Pattern Matrix', '4,080 Length 3-10 Combos (2,040 Prefixes)'],
                 ['Differentiated Calcs', '170,000 Active (10 Families)'],
                 ['Win Limit Mode', 'UNLIMITED CONTINUOUS'],
-                ['Recovery Shield', 'Under-2/3 & Aggressive Recovery Toggle'],
+                ['Recovery Shield', 'Under-2/3 & Conservative Mode Guardrail'],
                 ['9X Jackpot Target', 'Empirical Markov Digit Matrix'],
               ].map(([k, v]) => (
                 <div
                   key={k}
-                  className="flex justify-between p-2 rounded-xl bg-[#050814] border border-slate-800/80"
+                  className="flex justify-between gap-2 p-2.5 rounded-xl bg-[#FAF8F2] border-2 border-[#111318]"
                 >
-                  <span className="text-slate-400">{k}</span>
-                  <span className="text-emerald-400 font-bold">{v}</span>
+                  <span className="text-[#111318]/75 font-bold">{k}</span>
+                  <span className="text-[#15803D] font-black text-right">{v}</span>
                 </div>
               ))}
             </div>
@@ -1088,33 +1260,33 @@ export const JujutsuTerminal: React.FC<JujutsuTerminalProps> = ({
 
           <div className="space-y-4">
             {selfLearningState && (
-              <div className="rounded-2xl bg-[#090e1d] border border-violet-500/35 p-4 shadow-xl">
+              <div className="rounded-[24px] bg-[#F3E8FF] border-2 border-[#111318] shadow-[4px_4px_0px_#111318] p-4">
                 <div className="flex items-center justify-between mb-3">
-                  <h3 className="font-display font-extrabold text-violet-300 text-sm">
+                  <h3 className="font-display font-black text-[#111318] text-sm uppercase">
                     SELF-LEARNING REGIME MEMORY
                   </h3>
-                  <span className="text-xs font-mono text-emerald-400 tabular-nums">
+                  <span className="px-2.5 py-0.5 rounded-full bg-[#4ADE80] border border-[#111318] text-xs font-mono font-black text-[#111318] tabular-nums">
                     {selfLearningState.totalRoundsLearned} Rounds Learned
                   </span>
                 </div>
                 <div className="grid grid-cols-4 gap-2 text-center font-mono text-xs mb-3 tabular-nums">
-                  <div className="p-2 rounded-xl bg-[#050814] border border-slate-800">
-                    <div className="text-[10px] text-slate-400">L1 WINS</div>
-                    <div className="text-emerald-400 font-black">{selfLearningState.l1Wins}</div>
+                  <div className="p-2 rounded-xl bg-white border-2 border-[#111318]">
+                    <div className="text-[10px] font-bold text-[#64748B]">L1 WINS</div>
+                    <div className="text-[#15803D] font-black">{selfLearningState.l1Wins}</div>
                   </div>
-                  <div className="p-2 rounded-xl bg-[#050814] border border-slate-800">
-                    <div className="text-[10px] text-slate-400">L2 FIX</div>
-                    <div className="text-sky-400 font-black">{selfLearningState.l2Wins}</div>
+                  <div className="p-2 rounded-xl bg-white border-2 border-[#111318]">
+                    <div className="text-[10px] font-bold text-[#64748B]">L2 FIX</div>
+                    <div className="text-[#0369A1] font-black">{selfLearningState.l2Wins}</div>
                   </div>
-                  <div className="p-2 rounded-xl bg-[#050814] border border-slate-800">
-                    <div className="text-[10px] text-slate-400">L3-L5 FIX</div>
-                    <div className="text-amber-300 font-black">
+                  <div className="p-2 rounded-xl bg-white border-2 border-[#111318]">
+                    <div className="text-[10px] font-bold text-[#64748B]">L3-L5 FIX</div>
+                    <div className="text-[#B45309] font-black">
                       {selfLearningState.l3Wins + (selfLearningState.l4Wins || 0) + (selfLearningState.l5Wins || 0)}
                     </div>
                   </div>
-                  <div className="p-2 rounded-xl bg-[#050814] border border-slate-800">
-                    <div className="text-[10px] text-slate-400">GEMINI</div>
-                    <div className="text-violet-300 font-black">
+                  <div className="p-2 rounded-xl bg-white border-2 border-[#111318]">
+                    <div className="text-[10px] font-bold text-[#64748B]">GEMINI</div>
+                    <div className="text-[#7E22CE] font-black">
                       {selfLearningState.geminiTotal > 0
                         ? `${Math.round((selfLearningState.geminiWins / selfLearningState.geminiTotal) * 100)}%`
                         : 'READY'}
@@ -1122,11 +1294,11 @@ export const JujutsuTerminal: React.FC<JujutsuTerminalProps> = ({
                   </div>
                 </div>
                 {selfLearningState.recentLessons.length > 0 && (
-                  <div className="space-y-1.5 max-h-40 overflow-y-auto text-[11px] font-mono text-slate-300 scrollbar-thin">
+                  <div className="space-y-1.5 max-h-40 overflow-y-auto text-[11px] font-mono text-[#111318] scrollbar-thin">
                     {selfLearningState.recentLessons.map((l, i) => (
                       <div
                         key={`${l.period}-${i}`}
-                        className="p-2 rounded-lg bg-[#050814] border border-slate-800 truncate"
+                        className="p-2 rounded-xl bg-white border border-[#111318] truncate font-semibold"
                       >
                         {l.lesson}
                       </div>
@@ -1136,28 +1308,28 @@ export const JujutsuTerminal: React.FC<JujutsuTerminalProps> = ({
               </div>
             )}
 
-            <div className="rounded-2xl bg-[#090e1d] border border-slate-800 p-4 shadow-xl">
-              <h3 className="font-display font-bold text-white text-sm mb-2">
+            <div className="rounded-[24px] bg-white border-2 border-[#111318] shadow-[4px_4px_0px_#111318] p-4">
+              <h3 className="font-display font-black text-[#111318] text-sm mb-2 uppercase">
                 TERMINAL LICENSE &amp; DEVICE BINDING
               </h3>
-              <div className="text-xs font-mono space-y-1.5 text-slate-300 tabular-nums">
+              <div className="text-xs font-mono space-y-1.5 text-[#111318] tabular-nums bg-[#FAF8F2] p-3 rounded-xl border-2 border-[#111318]">
                 <div>
-                  <span className="text-slate-500">Tier: </span>
-                  <span className="text-amber-300 font-bold">{licenseSession?.tier || 'VIP'}</span>
+                  <span className="text-[#64748B] font-bold">Tier: </span>
+                  <span className="font-black">{licenseSession?.tier || 'VIP'}</span>
                 </div>
                 <div className="break-all">
-                  <span className="text-slate-500">Device ID: </span>
-                  <span className="text-emerald-400">{licenseSession?.deviceId}</span>
+                  <span className="text-[#64748B] font-bold">Device ID: </span>
+                  <span className="text-[#15803D] font-black">{licenseSession?.deviceId}</span>
                 </div>
                 <div>
-                  <span className="text-slate-500">Remaining: </span>
-                  <span className="text-sky-300 font-bold">{remainingTimeStr}</span>
+                  <span className="text-[#64748B] font-bold">Remaining: </span>
+                  <span className="text-[#0369A1] font-black">{remainingTimeStr}</span>
                 </div>
               </div>
               <button
                 type="button"
                 onClick={onLogoutKey}
-                className="mt-4 w-full min-h-[42px] py-2 bg-red-950/80 hover:bg-red-900 border border-red-500/50 text-red-200 text-xs font-bold rounded-xl cursor-pointer transition-colors"
+                className="mt-3.5 w-full min-h-[44px] py-2 bg-[#FF7597] hover:bg-[#ff5f87] nb-btn text-[#111318] text-xs font-display font-black uppercase rounded-xl cursor-pointer"
               >
                 Lock Terminal &amp; Switch Key
               </button>
@@ -1166,22 +1338,22 @@ export const JujutsuTerminal: React.FC<JujutsuTerminalProps> = ({
             {licenseSession?.isAdmin && (
               <div
                 data-testid="admin-hw-key-generator"
-                className="rounded-2xl bg-[#090e1d] border border-amber-500/40 p-4 shadow-xl"
+                className="rounded-[24px] bg-[#FEF3C7] border-2 border-[#111318] shadow-[4px_4px_0px_#111318] p-4"
               >
                 <div className="flex items-center justify-between mb-2">
-                  <h3 className="font-display font-bold text-amber-300 text-sm">
+                  <h3 className="font-display font-black text-[#111318] text-sm uppercase">
                     ADMIN HARDWARE-BOUND KEY GENERATOR
                   </h3>
-                  <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-amber-950 text-amber-300 border border-amber-500/40">
+                  <span className="text-[10px] font-mono px-2.5 py-0.5 rounded-full bg-[#111318] text-[#F8CE3B] font-black">
                     STRICT HW LOCK
                   </span>
                 </div>
-                <p className="text-[11px] text-slate-400 mb-3">
+                <p className="text-[11px] text-[#111318]/80 font-semibold mb-3">
                   Mint an encrypted key locked permanently to a single Hardware Device ID with automatic expiration.
                 </p>
                 <form onSubmit={handleGenerateHwKey} className="space-y-2.5 text-xs font-mono">
                   <div>
-                    <label className="block text-[10px] text-slate-400 uppercase mb-1">
+                    <label className="block text-[10px] text-[#111318] font-black uppercase mb-1">
                       Target Device Hardware ID
                     </label>
                     <input
@@ -1190,19 +1362,19 @@ export const JujutsuTerminal: React.FC<JujutsuTerminalProps> = ({
                       value={adminTargetDevice}
                       onChange={(e) => setAdminTargetDevice(e.target.value)}
                       placeholder="DEV-XXXX-XXXX-XXXX-XXXX"
-                      className="w-full px-3 py-2 rounded-xl bg-[#050814] border border-slate-800 focus:border-amber-400 outline-none text-white uppercase"
+                      className="w-full px-3 py-2 rounded-xl bg-white border-2 border-[#111318] outline-none text-[#111318] font-bold uppercase"
                     />
                   </div>
                   <div className="grid grid-cols-2 gap-2">
                     <div>
-                      <label className="block text-[10px] text-slate-400 uppercase mb-1">
+                      <label className="block text-[10px] text-[#111318] font-black uppercase mb-1">
                         Validity Duration
                       </label>
                       <select
                         data-testid="admin-duration-select"
                         value={adminDuration}
                         onChange={(e) => setAdminDuration(e.target.value as any)}
-                        className="w-full px-2.5 py-2 rounded-xl bg-[#050814] border border-slate-800 text-white outline-none"
+                        className="w-full px-2.5 py-2 rounded-xl bg-white border-2 border-[#111318] text-[#111318] font-bold outline-none"
                       >
                         <option value="5M">5 Minutes</option>
                         <option value="1H">1 Hour</option>
@@ -1213,14 +1385,14 @@ export const JujutsuTerminal: React.FC<JujutsuTerminalProps> = ({
                       </select>
                     </div>
                     <div>
-                      <label className="block text-[10px] text-slate-400 uppercase mb-1">
+                      <label className="block text-[10px] text-[#111318] font-black uppercase mb-1">
                         Tier
                       </label>
                       <select
                         data-testid="admin-tier-select"
                         value={adminTier}
                         onChange={(e) => setAdminTier(e.target.value as any)}
-                        className="w-full px-2.5 py-2 rounded-xl bg-[#050814] border border-slate-800 text-white outline-none"
+                        className="w-full px-2.5 py-2 rounded-xl bg-white border-2 border-[#111318] text-[#111318] font-bold outline-none"
                       >
                         <option value="VIP">VIP</option>
                         <option value="PREMIUM">PREMIUM</option>
@@ -1229,7 +1401,7 @@ export const JujutsuTerminal: React.FC<JujutsuTerminalProps> = ({
                     </div>
                   </div>
                   {adminGenError && (
-                    <div className="p-2 rounded-lg bg-red-950/70 border border-red-500/40 text-red-200 text-[11px]">
+                    <div className="p-2.5 rounded-xl bg-[#FFE4EA] border-2 border-[#111318] text-[#BE123C] font-bold text-[11px]">
                       {adminGenError}
                     </div>
                   )}
@@ -1237,7 +1409,7 @@ export const JujutsuTerminal: React.FC<JujutsuTerminalProps> = ({
                     type="submit"
                     data-testid="admin-generate-key-btn"
                     disabled={adminGenerating}
-                    className="w-full min-h-[40px] py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/60 text-amber-200 font-bold cursor-pointer disabled:opacity-50"
+                    className="w-full min-h-[42px] py-2 rounded-xl bg-[#4ADE80] hover:bg-[#3BD070] nb-btn text-[#111318] font-display font-black uppercase cursor-pointer disabled:opacity-50"
                   >
                     {adminGenerating ? 'Minting Key...' : 'Generate Hardware-Bound Key'}
                   </button>
@@ -1245,10 +1417,10 @@ export const JujutsuTerminal: React.FC<JujutsuTerminalProps> = ({
                 {adminGeneratedKey && (
                   <div
                     data-testid="admin-generated-key-output"
-                    className="mt-3 p-3 rounded-xl bg-[#050814] border border-emerald-500/50 space-y-1.5 text-[11px] font-mono"
+                    className="mt-3 p-3 rounded-xl bg-white border-2 border-[#111318] space-y-1.5 text-[11px] font-mono"
                   >
                     <div className="flex items-center justify-between">
-                      <span className="text-emerald-400 font-bold">
+                      <span className="text-[#15803D] font-black">
                         Bound to {adminGeneratedKey.targetDeviceId}
                       </span>
                       <button
@@ -1258,15 +1430,15 @@ export const JujutsuTerminal: React.FC<JujutsuTerminalProps> = ({
                           setCopiedGeneratedKey(true);
                           setTimeout(() => setCopiedGeneratedKey(false), 1800);
                         }}
-                        className="px-2 py-0.5 rounded bg-emerald-950 text-emerald-300 border border-emerald-500/40 cursor-pointer"
+                        className="px-2.5 py-0.5 rounded-lg bg-[#F8CE3B] border border-[#111318] text-[#111318] font-black cursor-pointer"
                       >
-                        {copiedGeneratedKey ? 'Copied' : 'Copy Key'}
+                        {copiedGeneratedKey ? 'Copied ✓' : 'Copy Key'}
                       </button>
                     </div>
-                    <div className="text-white font-bold break-all select-all">
+                    <div className="text-[#111318] font-black break-all select-all">
                       {adminGeneratedKey.key}
                     </div>
-                    <div className="text-slate-400">
+                    <div className="text-[#64748B] font-bold">
                       Expires: {adminGeneratedKey.formattedExpiry}
                     </div>
                   </div>
@@ -1278,14 +1450,16 @@ export const JujutsuTerminal: React.FC<JujutsuTerminalProps> = ({
       )}
 
       {/* =========================================================================
-          MOBILE BOTTOM NAVIGATION BAR (44px+ TOUCH TARGETS)
+          MOBILE BOTTOM NAVIGATION BAR (44px+ TOUCH TARGETS, NEO-BRUTALIST)
          ========================================================================= */}
-      <nav className="lg:hidden fixed bottom-0 inset-x-0 bg-[#040711]/95 backdrop-blur-xl border-t border-slate-800 z-40 px-3 py-1.5 flex items-center justify-around">
+      <nav className="lg:hidden fixed bottom-0 inset-x-0 bg-[#FAF8F2]/95 backdrop-blur-sm border-t-2 border-[#111318] z-40 px-3 py-1.5 flex items-center justify-around gap-1.5">
         <button
           type="button"
           onClick={() => setActiveTab('hack')}
-          className={`min-h-[44px] flex-1 flex flex-col items-center justify-center gap-0.5 rounded-xl text-[10px] font-bold cursor-pointer ${
-            activeTab === 'hack' ? 'text-sky-300 bg-sky-500/15' : 'text-slate-400'
+          className={`min-h-[44px] flex-1 flex flex-col items-center justify-center rounded-xl text-[11px] font-display font-black cursor-pointer border-2 transition-all ${
+            activeTab === 'hack'
+              ? 'bg-[#F8CE3B] text-[#111318] border-[#111318] shadow-[2px_2px_0px_#111318]'
+              : 'bg-white text-[#111318]/75 border-transparent'
           }`}
         >
           <span>Command</span>
@@ -1293,8 +1467,10 @@ export const JujutsuTerminal: React.FC<JujutsuTerminalProps> = ({
         <button
           type="button"
           onClick={() => setActiveTab('pattern')}
-          className={`min-h-[44px] flex-1 flex flex-col items-center justify-center gap-0.5 rounded-xl text-[10px] font-bold cursor-pointer ${
-            activeTab === 'pattern' ? 'text-amber-300 bg-amber-500/15' : 'text-slate-400'
+          className={`min-h-[44px] flex-1 flex flex-col items-center justify-center rounded-xl text-[11px] font-display font-black cursor-pointer border-2 transition-all ${
+            activeTab === 'pattern'
+              ? 'bg-[#38BDF8] text-[#111318] border-[#111318] shadow-[2px_2px_0px_#111318]'
+              : 'bg-white text-[#111318]/75 border-transparent'
           }`}
         >
           <span>Pattern Lab</span>
@@ -1302,8 +1478,10 @@ export const JujutsuTerminal: React.FC<JujutsuTerminalProps> = ({
         <button
           type="button"
           onClick={() => setActiveTab('my')}
-          className={`min-h-[44px] flex-1 flex flex-col items-center justify-center gap-0.5 rounded-xl text-[10px] font-bold cursor-pointer ${
-            activeTab === 'my' ? 'text-emerald-300 bg-emerald-500/15' : 'text-slate-400'
+          className={`min-h-[44px] flex-1 flex flex-col items-center justify-center rounded-xl text-[11px] font-display font-black cursor-pointer border-2 transition-all ${
+            activeTab === 'my'
+              ? 'bg-[#4ADE80] text-[#111318] border-[#111318] shadow-[2px_2px_0px_#111318]'
+              : 'bg-white text-[#111318]/75 border-transparent'
           }`}
         >
           <span>System &amp; AI</span>

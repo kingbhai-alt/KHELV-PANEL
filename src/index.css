@@ -2,23 +2,24 @@
 
 @layer base {
   :root {
-    --bg-canvas: #040711;
-    --bg-surface: rgba(11, 17, 34, 0.72);
-    --bg-elevated: rgba(15, 23, 45, 0.82);
-    --sky: #38bdf8;
-    --sky-d: #0ea5e9;
-    --emerald: #10b981;
-    --coral: #ff4d6d;
-    --gold: #f59e0b;
+    --bg-canvas: #FAF8F2;
+    --bg-surface: #FFFFFF;
+    --bg-elevated: #FFFFFF;
+    --ink: #111318;
+    --gold: #F8CE3B;
+    --mint: #4ADE80;
+    --sky: #38BDF8;
+    --coral: #FF7597;
+    --lavender: #D8B4FE;
+    --violet: #A855F7;
   }
 
   body {
     font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    background-color: #040711;
-    background-image:
-      radial-gradient(ellipse 80% 50% at 15% 0%, rgba(14, 165, 233, 0.10), transparent 60%),
-      radial-gradient(ellipse 70% 45% at 85% 5%, rgba(16, 185, 129, 0.08), transparent 60%);
-    color: #f8fafc;
+    background-color: #FAF8F2;
+    background-image: radial-gradient(#D8D1C3 1.25px, transparent 1.25px);
+    background-size: 18px 18px;
+    color: #111318;
     overflow-x: hidden;
     overflow-y: auto;
     user-select: none;
@@ -38,51 +39,131 @@
   font-family: "JetBrains Mono", monospace;
 }
 
-/* Hyper-Premium Obsidian Glassmorphism Surfaces */
-.glass-panel {
-  background: linear-gradient(155deg, rgba(14, 21, 42, 0.78) 0%, rgba(7, 11, 24, 0.86) 100%);
-  backdrop-filter: blur(18px) saturate(140%);
-  -webkit-backdrop-filter: blur(18px) saturate(140%);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.06),
-    0 14px 36px -12px rgba(0, 0, 0, 0.65);
+/* Neo-Brutalist Tactile Arcade Surfaces */
+.nb-canvas {
+  background-color: #FAF8F2;
+  background-image: radial-gradient(#D8D1C3 1.25px, transparent 1.25px);
+  background-size: 18px 18px;
 }
 
-.glass-panel-elevated {
-  background: linear-gradient(160deg, rgba(16, 26, 52, 0.84) 0%, rgba(7, 12, 27, 0.92) 100%);
-  backdrop-filter: blur(22px) saturate(150%);
-  -webkit-backdrop-filter: blur(22px) saturate(150%);
-  box-shadow:
-    inset 0 1px 0 rgba(148, 197, 255, 0.14),
-    0 20px 50px -12px rgba(2, 6, 23, 0.82),
-    0 0 38px -10px rgba(14, 165, 233, 0.22);
+.nb-card {
+  background-color: #FFFFFF;
+  border: 2px solid #111318;
+  box-shadow: 4px 4px 0px #111318;
+}
+
+.nb-card-sm {
+  background-color: #FFFFFF;
+  border: 2px solid #111318;
+  box-shadow: 3px 3px 0px #111318;
+}
+
+.nb-card-dark {
+  background-color: #111318;
+  border: 2px solid #111318;
+  box-shadow: 4px 4px 0px #111318;
+  color: #FAF8F2;
+}
+
+.nb-btn {
+  border: 2px solid #111318;
+  box-shadow: 3px 3px 0px #111318;
+  transition: transform 0.1s ease, box-shadow 0.1s ease, background-color 0.15s ease;
+}
+
+.nb-btn:hover:not(:disabled) {
+  transform: translate(-1px, -1px);
+  box-shadow: 4px 4px 0px #111318;
+}
+
+.nb-btn:active:not(:disabled) {
+  transform: translate(2px, 2px);
+  box-shadow: 0px 0px 0px #111318;
+}
+
+.nb-pill {
+  border: 2px solid #111318;
+  box-shadow: 2px 2px 0px #111318;
+}
+
+/* Legacy glass/frost utility aliases mapped cleanly to Neo-Brutalist cream cards */
+.glass-panel,
+.frost-card {
+  background: #FFFFFF;
+  border: 2px solid #111318;
+  box-shadow: 4px 4px 0px #111318;
+}
+
+.glass-panel-elevated,
+.frost-card-elevated {
+  background: #FFFFFF;
+  border: 2px solid #111318;
+  box-shadow: 5px 5px 0px #111318;
 }
 
 .glass-inset {
-  background: rgba(4, 7, 17, 0.62);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03);
+  background: #FAF8F2;
+  border: 2px solid #111318;
+}
+
+/* 3D Official WinGo Game Balls with Crisp Neo-Brutalist Ink Border */
+.ball-3d-base {
+  border: 2px solid #111318;
+  box-shadow:
+    inset 0 -3px 6px rgba(17, 19, 24, 0.35),
+    inset 0 2px 4px rgba(255, 255, 255, 0.65),
+    0 2px 0 #111318;
+}
+
+.ball-3d-specular {
+  position: absolute;
+  top: 10%;
+  left: 16%;
+  width: 38%;
+  height: 26%;
+  border-radius: 9999px;
+  background: radial-gradient(ellipse at center, rgba(255, 255, 255, 0.88) 0%, rgba(255, 255, 255, 0) 75%);
+  transform: rotate(-22deg);
+}
+
+.ball-3d-green {
+  background: radial-gradient(circle at 32% 28%, #86EFAC 0%, #4ADE80 42%, #16A34A 92%);
+}
+
+.ball-3d-red {
+  background: radial-gradient(circle at 32% 28%, #FDA4AF 0%, #FF7597 44%, #E11D48 92%);
+}
+
+.ball-3d-red-violet {
+  background:
+    radial-gradient(circle at 30% 25%, rgba(255, 255, 255, 0.38) 0%, rgba(17, 19, 24, 0.16) 75%),
+    linear-gradient(135deg, #FF7597 0%, #E11D48 45%, #C084FC 53%, #9333EA 100%);
+}
+
+.ball-3d-green-violet {
+  background:
+    radial-gradient(circle at 30% 25%, rgba(255, 255, 255, 0.38) 0%, rgba(17, 19, 24, 0.16) 75%),
+    linear-gradient(135deg, #4ADE80 0%, #16A34A 45%, #C084FC 53%, #9333EA 100%);
 }
 
 /* Scrollbar polish */
 .scrollbar-thin::-webkit-scrollbar {
-  width: 5px;
-  height: 5px;
+  width: 6px;
+  height: 6px;
 }
 .scrollbar-thin::-webkit-scrollbar-track {
-  background: rgba(15, 23, 42, 0.4);
+  background: #F1ECE1;
   border-radius: 9999px;
 }
 .scrollbar-thin::-webkit-scrollbar-thumb {
-  background: rgba(56, 189, 248, 0.3);
+  background: #111318;
   border-radius: 9999px;
 }
 .scrollbar-thin::-webkit-scrollbar-thumb:hover {
-  background: rgba(56, 189, 248, 0.55);
+  background: #334155;
 }
 
-/* Compositor-friendly cyber & outcome animations */
+/* Compositor-friendly animations */
 @keyframes spin {
   to { transform: rotate(360deg); }
 }
@@ -91,7 +172,7 @@
 }
 @keyframes scanBeam {
   0% { transform: translateY(-100%); opacity: 0.15; }
-  50% { opacity: 0.55; }
+  50% { opacity: 0.45; }
   100% { transform: translateY(420%); opacity: 0.15; }
 }
 @keyframes sweep {
@@ -103,9 +184,9 @@
   100% { opacity: 1; transform: translateY(0) scale(1); }
 }
 @keyframes revealSnap {
-  0% { opacity: 0; transform: scale(0.94); filter: brightness(1.3); }
-  70% { opacity: 1; transform: scale(1.015); filter: brightness(1.06); }
-  100% { opacity: 1; transform: scale(1); filter: brightness(1); }
+  0% { opacity: 0; transform: scale(0.94); }
+  70% { opacity: 1; transform: scale(1.015); }
+  100% { opacity: 1; transform: scale(1); }
 }
 @keyframes particleFall {
   0% { opacity: 0; transform: translate3d(0, -8vh, 0) rotate(0) scale(0.6); }

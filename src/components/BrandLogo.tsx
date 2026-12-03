@@ -8,8 +8,8 @@ interface BrandLogoProps {
 }
 
 /**
- * Resilient KHELV GAME PENEL brand crest with bundled asset primary source
- * and inline metallic SVG fallback so no broken image frame can ever appear.
+ * Resilient KHELV GAME PENEL brand crest styled to harmonize with the
+ * Neo-Brutalist Cream & Ink Black theme with inline SVG fallback.
  */
 export const BrandLogo: React.FC<BrandLogoProps> = ({
   src = PANDA_LOGO_URL,
@@ -27,24 +27,22 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
       <div
         role="img"
         aria-label={alt}
-        className={`${className} flex items-center justify-center bg-gradient-to-br from-[#0c1d3d] via-[#0a1329] to-[#070b14] border border-sky-400/60 shadow-[0_0_16px_rgba(14,165,233,0.45)] overflow-hidden shrink-0`}
+        className={`${className} flex items-center justify-center bg-[#111318] border-2 border-[#111318] shadow-[2px_2px_0px_#111318] overflow-hidden shrink-0`}
       >
         <svg viewBox="0 0 64 64" className="w-[82%] h-[82%]" fill="none" xmlns="http://www.w3.org/2000/svg">
-          <circle cx="32" cy="32" r="29" stroke="#38bdf8" strokeWidth="2.5" />
-          <circle cx="32" cy="32" r="24" stroke="#1d4ed8" strokeWidth="1.5" strokeDasharray="3 2" />
+          <circle cx="32" cy="32" r="28" stroke="#F8CE3B" strokeWidth="3" />
           <path
             d="M16 26L22 17L32 23L42 17L48 26L44 33H20L16 26Z"
-            fill="#0ea5e9"
-            fillOpacity="0.25"
-            stroke="#7dd3fc"
+            fill="#F8CE3B"
+            stroke="#111318"
             strokeWidth="2"
             strokeLinejoin="round"
           />
           <text
             x="32"
-            y="43"
+            y="45"
             textAnchor="middle"
-            fill="#e0f2fe"
+            fill="#FAF8F2"
             fontSize="8.5"
             fontWeight="900"
             fontFamily="monospace"
@@ -54,15 +52,15 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
           </text>
           <text
             x="32"
-            y="51"
+            y="53"
             textAnchor="middle"
-            fill="#7dd3fc"
+            fill="#F8CE3B"
             fontSize="6.2"
             fontWeight="800"
             fontFamily="monospace"
             letterSpacing="0.5"
           >
-            GAME PENEL
+            PENEL
           </text>
         </svg>
       </div>
@@ -75,7 +73,7 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
       alt={alt}
       referrerPolicy="no-referrer"
       onError={() => setImgFailed(true)}
-      className={`${className} object-cover shrink-0 bg-[#070b14]`}
+      className={`${className} object-cover shrink-0 bg-[#111318]`}
     />
   );
 };

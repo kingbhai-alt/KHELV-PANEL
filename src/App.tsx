@@ -16,10 +16,12 @@ import {
 import {
   jujutsu_high_winning_predictor,
   get_big_small,
+  selectBestPairAndSingleDigit,
   PredictionResult,
   ClusterVote,
   UserCalculationDetail,
   DynamicTrendRecognitionResult,
+  PredictorTrendPatternResult,
 } from './logic/jujutsuEngine';
 import { BacktestSummary } from './logic/backtestEngine';
 import { PredictionDecoderOverlay } from './components/PredictionDecoderOverlay';
@@ -116,6 +118,8 @@ export default function App() {
     predictedNumbers?: [number, number];
     confidence: number;
     rule?: string;
+    trendPattern?: PredictorTrendPatternResult;
+    conservativeMode?: boolean;
   }>({
     period: '',
     prediction: '---',
@@ -148,6 +152,7 @@ export default function App() {
   const lastProcessedIssueRef = useRef<string>('');
   const lastPredictedIssueRef = useRef<string>('');
   const currentLossLevelRef = useRef<number>(1);
+  const consecutiveLossesRef = useRef<number>(0);
   const lastActualDrawnRef = useRef<number>(0);
   const predictionHistoryMap = useRef<
     Map<
@@ -284,6 +289,8 @@ export default function App() {
   const handleLogoutKey = () => {
     clearSession();
     currentLossLevelRef.current = 1;
+    consecutiveLossesRef.current = 0;
+    setIsAppDecoderOpen(false);
     setPredictionDecodeKey('');
     setCelebrationResult(null);
     setLicenseSession(null);
@@ -295,6 +302,8 @@ export default function App() {
   // When user switches mode, clear history and fetch ONLY that mode's live data
   const handleSwitchMode = (mode: WinGoMode) => {
     currentLossLevelRef.current = 1;
+    consecutiveLossesRef.current = 0;
+    setIsAppDecoderOpen(false);
     setPredictionDecodeKey('');
     setCelebrationResult(null);
     setSelectedMode(mode);
@@ -331,6 +340,7 @@ export default function App() {
 
   const handleResetStats = () => {
     currentLossLevelRef.current = 1;
+    consecutiveLossesRef.current = 0;
     setStats({
       wins: 0,
       jackpots: 0,
@@ -383,7 +393,8 @@ export default function App() {
       isK3,
       recentPeriods,
       cachedDbPredictionsRef.current,
-      nextRecovery
+      nextRecovery,
+      consecutiveLossesRef.current
     );
 
     setUserCalcDetail(nextPredObj.userCalcDetail);
@@ -408,16 +419,7 @@ export default function App() {
     const finalPred = boost.boostedPrediction;
     const finalDigit = boost.boostedDigit;
     const finalConf = boost.boostedConfidence;
-    const finalPair: [number, number] =
-      finalPred === nextPredObj.prediction
-        ? nextPredObj.predictedNumbers
-        : isK3
-        ? finalPred === 'BIG'
-          ? [11, 13]
-          : [8, 9]
-        : finalPred === 'BIG'
-        ? [6, 7]
-        : [2, 3];
+    const finalPair: [number, number] = boost.boostedPair;
     const finalRule =
       finalPred !== nextPredObj.prediction
         ? `${boost.boostReason}${nextRecovery ? ' | RECOVERY MODE ACTIVE' : ''}`
@@ -445,6 +447,8 @@ export default function App() {
       predictedNumbers: finalPair,
       confidence: finalConf,
       rule: finalRule,
+      trendPattern: nextPredObj.trendPattern,
+      conservativeMode: nextPredObj.conservativeMode,
     });
   };
 
@@ -592,14 +596,17 @@ export default function App() {
             if (isSingleHit) {
               outcome = 'JACKPOT';
               currentLossLevelRef.current = 1;
+              consecutiveLossesRef.current = 0;
               setPreviousWasLoss(false);
             } else if (isSizeWin) {
               outcome = 'WIN';
               currentLossLevelRef.current = 1;
+              consecutiveLossesRef.current = 0;
               setPreviousWasLoss(false);
             } else {
               // 100% TRUTHFUL: When prediction is SMALL and actual is BIG, it is LOSS! Never fake a WIN!
               outcome = 'LOSS';
+              consecutiveLossesRef.current += 1;
               currentLossLevelRef.current = currentLossLevelRef.current >= 5 ? 1 : (currentLossLevelRef.current + 1);
               setPreviousWasLoss(true);
             }
@@ -797,7 +804,8 @@ export default function App() {
             isK3,
             recentPeriods,
             cachedDbPredictions,
-            recoveryModeRef.current
+            recoveryModeRef.current,
+            consecutiveLossesRef.current
           );
 
           setUserCalcDetail(nextPredObj.userCalcDetail);
@@ -845,16 +853,7 @@ export default function App() {
           const finalInitialPred = boost.boostedPrediction;
           const finalInitialDigit = boost.boostedDigit;
           const finalInitialConf = boost.boostedConfidence;
-          const finalInitialPair: [number, number] =
-            finalInitialPred === nextPredObj.prediction
-              ? nextPredObj.predictedNumbers
-              : isK3
-              ? finalInitialPred === 'BIG'
-                ? [11, 13]
-                : [8, 9]
-              : finalInitialPred === 'BIG'
-              ? [6, 7]
-              : [2, 3];
+          const finalInitialPair: [number, number] = boost.boostedPair;
           const finalInitialRule =
             finalInitialPred !== nextPredObj.prediction
               ? boost.boostReason
@@ -883,6 +882,8 @@ export default function App() {
             predictedNumbers: finalInitialPair,
             confidence: finalInitialConf,
             rule: finalInitialRule,
+            trendPattern: nextPredObj.trendPattern,
+            conservativeMode: nextPredObj.conservativeMode,
           });
           setPredictionDecodeKey(`${selectedMode}-${nextIssueNum}`);
 
@@ -1024,18 +1025,21 @@ export default function App() {
 
           if (shouldAdoptGemini) {
             const fusedSize = insight.prediction;
-            const fusedDigit = insight.singleDigit ?? payload.selfLearnedDigit;
             const fusedConf = Math.max(fallbackConf, insight.confidence ?? fallbackConf);
-            const fusedPair: [number, number] =
+            const fallbackSelected =
               fusedSize === payload.selfLearnedPrediction
-                ? fallbackPair
-                : payload.isK3
-                ? fusedSize === 'BIG'
-                  ? [11, 13]
-                  : [8, 9]
-                : fusedSize === 'BIG'
-                ? [6, 7]
-                : [2, 3];
+                ? { pair: fallbackPair, singleDigit: fallbackPair.includes(payload.selfLearnedDigit) ? payload.selfLearnedDigit : fallbackPair[0] }
+                : selectBestPairAndSingleDigit(
+                    fusedSize,
+                    payload.patternFeatures.last20Numbers || [],
+                    payload.backtestSummary?.digitProbabilities,
+                    payload.isK3
+                  );
+            const fusedPair: [number, number] = fallbackSelected.pair;
+            const candidateDigit = insight.singleDigit ?? fallbackSelected.singleDigit;
+            const fusedDigit = fusedPair.includes(candidateDigit)
+              ? candidateDigit
+              : fallbackSelected.singleDigit;
             const modelTag = insight.model?.includes('flash-lite') ? 'Gemini-Lite' : 'Gemini-4';
             const fusedRule = `${modelTag} + SelfLearn (${
               insight.detectedPattern || payload.patternFeatures.regime
@@ -1085,7 +1089,7 @@ export default function App() {
   };
 
   return (
-    <div className="relative w-full min-h-[100dvh] overflow-x-hidden bg-[#040711] text-slate-100 select-none">
+    <div className="relative w-full min-h-[100dvh] overflow-x-hidden nb-canvas text-[#111318] select-none">
       {/* 🚀 STEP 0: 10-SECOND HACKER & QUANTUM DECODING BOOT SEQUENCE */}
       {!introCompleted && (
         <HackerBootSequence
@@ -1129,6 +1133,8 @@ export default function App() {
             bestUnder2Rate={backtestSummary?.bestUnder2FixRate}
             bestUnder3Rate={backtestSummary?.bestUnder3FixRate}
             bestUnder5Rate={backtestSummary?.bestUnder5FixRate}
+            qualifiedStrategiesCount={backtestSummary?.highWinVerification?.qualifiedStrategiesCount}
+            highWinConsensusPct={backtestSummary?.highWinVerification?.highWinConsensusPct}
             durationMs={4000}
             onComplete={() => setIsAppDecoderOpen(false)}
           />
@@ -1154,6 +1160,7 @@ export default function App() {
             onResetStats={handleResetStats}
             onResetTargetRun={handleResetTargetRun}
             decodeKey={predictionDecodeKey}
+            isAppDecoderOpen={isAppDecoderOpen}
             geminiInsight={geminiInsight}
             isGeminiLoading={isGeminiLoading}
             selfLearningState={selfLearningState}

@@ -24,16 +24,14 @@ import {
   runFull500RoundBacktest,
   BacktestSummary,
   DbPredictionFeedback,
+  HighWinVerificationReport,
 } from './backtestEngine';
 import { JAICLUB_HISTORY_500 } from '../data/jaiclubHistory500';
 import {
   calculateQuantumDriftAnalysis,
   QuantumDriftResult,
 } from '../services/lotteryService';
-import {
-  evaluateAllGamePatternArchetypes,
-  Pattern3To10Analysis,
-} from './patternCombinationEngine';
+import { Pattern3To10Analysis } from './patternCombinationEngine';
 
 export type PredictionResult = 'BIG' | 'SMALL';
 
@@ -123,6 +121,17 @@ export interface DynamicTrendRecognitionResult {
   quantumDrift?: QuantumDriftResult;
 }
 
+export type PredictorTrendType = 'DRAGON' | 'ZIG-ZAG' | 'STAIRCASE' | 'MIRROR' | 'NEUTRAL';
+
+export interface PredictorTrendPatternResult {
+  pattern: PredictorTrendType;
+  detail: string;
+  conservativeMode: boolean;
+  consecutiveLosses: number;
+  intensityCap: number;
+  minConsensusMargin: number;
+}
+
 export interface JujutsuPrediction {
   prediction: PredictionResult;
   predictedDigit: number;
@@ -135,11 +144,14 @@ export interface JujutsuPrediction {
   consensusRate: number;
   currentLevel: number;
   detectedPattern: MarketPattern;
+  trendPattern?: PredictorTrendPatternResult;
+  conservativeMode?: boolean;
   userCalcDetail?: UserCalculationDetail;
   backtestSummary?: BacktestSummary;
   dtrAnalysis?: DynamicTrendRecognitionResult;
   patternMatrix3To10?: Pattern3To10Analysis;
   recoveryModeActive?: boolean;
+  highWinVerification?: HighWinVerificationReport;
 }
 
 // Helper: Python-style modulo for BigInt
@@ -273,8 +285,8 @@ export function execute_user_digital_root_calculation(
     const familyIdx = Math.floor(c / CALCS_PER_FAMILY);
     const stepInFamily = c % CALCS_PER_FAMILY;
 
-    // Deep dynamic analysis window across 10 to 1,000 historical results
-    const maxUsableHistory = Math.min(datasetLen, 1000);
+    // Full-history dynamic analysis window across 10 to all N historical results
+    const maxUsableHistory = datasetLen;
     const windowSpan = 10 + (stepInFamily % Math.max(1, maxUsableHistory - 9));
     const targetIdx = (stepInFamily + (c % 17)) % maxUsableHistory;
     const val = rawInts[targetIdx] ?? ((targetIdx * 7 + 3) % 10);
@@ -533,15 +545,8 @@ export function classify_market_regime(
 
   // 2. DRAGON STREAK (3 or more consecutive identical)
   if (n >= 3 && s0 === s1 && s1 === s2) {
-    let streak = 1;
-    for (let k = 1; k < Math.min(n, 12); k++) {
-      if (sizes[k] === s0) streak++;
-      else break;
-    }
-    const rec =
-      (streak === 5 || streak === 6) && currentLevel === 1
-        ? (s0 === 'BIG' ? 'SMALL' : 'BIG')
-        : s0;
+    const streak = sizes.slice(0, 8).filter((s) => s === s0).length;
+    const rec = s0; // Ride active Dragon streaks (3x+) cleanly instead of fading them
     return {
       regime: 'DRAGON_STREAK',
       recommendedSize: rec,
@@ -560,13 +565,13 @@ export function classify_market_regime(
     };
   }
 
-  // 4. DOUBLE PAIR CYCLE (BB-SS or SS-BB -> empirical 51.7% continue current pair s0)
+  // 4. DOUBLE PAIR CYCLE (BB-SS or SS-BB)
   if (n >= 4 && s2 && s0 === s1 && s2 === s3 && s0 !== s2) {
     return {
       regime: 'DOUBLE_PAIR_CYCLE',
-      recommendedSize: s0,
+      recommendedSize: s2,
       confidence: 97,
-      description: `Double-Pair Mirror Flow (${s2}${s2}-${s0}${s0}) -> ${s0}`,
+      description: `Double-Pair Mirror Reset (${s2}${s2}-${s0}${s0}) -> ${s2}`,
     };
   }
 
@@ -667,17 +672,8 @@ export function analyze_dynamic_trend_recognition(
   if (hasStreak3) {
     patternType = 'DRAGON';
     detectedTrend = `Dragon Streak (${streakLength}x ${s0})`;
-    // Empirical 2,097-round survival: 3x-4x Dragons continue >52.7% — follow s0 unless strong quantum exhaustion at L1
-    if (streakLength === 3) {
-      trendBias =
-        quantumDrift.exhaustionDetected && quantumDrift.driftMagnitude >= 0.42 && currentLevel === 1
-          ? (s0 === 'BIG' ? 'SMALL' : 'BIG')
-          : s0;
-    } else if ((streakLength === 5 || streakLength === 6) && currentLevel === 1) {
-      trendBias = s0 === 'BIG' ? 'SMALL' : 'BIG';
-    } else {
-      trendBias = s0;
-    }
+    // Follow active Dragon momentum cleanly instead of blindly betting opposite
+    trendBias = s0;
   } else if (isZigzagPattern && altStreak >= 3) {
     patternType = 'ZIGZAG';
     detectedTrend = `ZigZag Oscillation (${altStreak}x Wave, ${flips}/${n - 1} Flips)`;
@@ -755,6 +751,84 @@ export function analyze_dynamic_trend_recognition(
 }
 
 /**
+ * Explicit Pattern & Conservative Guardrail Detector for Dragon, Zig-Zag, and Staircase Trends.
+ * Engages `conservativeMode` whenever `consecutiveLosses > 3`, capping signal intensity
+ * and requiring stronger consensus confidence to prevent multi-level drawdowns.
+ */
+export function detectPredictorTrendPattern(
+  sizes: PredictionResult[],
+  rawInts: number[],
+  consecutiveLosses: number = 0
+): PredictorTrendPatternResult {
+  const n = sizes.length;
+  const s0 = sizes[0] || 'BIG';
+  const s1 = sizes[1] || s0;
+  const s2 = sizes[2] || s1;
+
+  let streakLength = 1;
+  for (let i = 1; i < Math.min(n, 12); i++) {
+    if (sizes[i] === s0) streakLength++;
+    else break;
+  }
+
+  let altStreak = 1;
+  for (let i = 1; i < Math.min(n, 12); i++) {
+    if (sizes[i] !== sizes[i - 1]) altStreak++;
+    else break;
+  }
+
+  const d0 = rawInts[0] ?? 0;
+  const d1 = rawInts[1] ?? d0;
+  const d2 = rawInts[2] ?? d1;
+  const d3 = rawInts[3] ?? d2;
+  const ascendingStaircase = rawInts.length >= 3 && d0 > d1 && d1 > d2;
+  const descendingStaircase = rawInts.length >= 3 && d0 < d1 && d1 < d2;
+  const stepPairsStaircase =
+    n >= 6 &&
+    ((sizes[0] === sizes[1] && sizes[2] === sizes[3] && sizes[4] === sizes[5]) ||
+      (rawInts.length >= 4 && d0 - d1 === d1 - d2 && d0 !== d1) ||
+      (rawInts.length >= 4 && Math.sign(d0 - d1) === Math.sign(d1 - d2) && Math.sign(d1 - d2) === Math.sign(d2 - d3) && d0 !== d1));
+  const isStaircase = ascendingStaircase || descendingStaircase || stepPairsStaircase;
+
+  const isMirror =
+    (n >= 5 && s0 === s1 && s1 !== s2 && s2 !== sizes[3] && sizes[3] === sizes[4]) ||
+    (n >= 4 && s0 !== s1 && s1 === s2 && s2 !== sizes[3] && s0 === sizes[3]);
+
+  let pattern: PredictorTrendType = 'NEUTRAL';
+  let detail = 'Balanced Market Flow';
+  if (streakLength >= 3) {
+    pattern = 'DRAGON';
+    detail = `Dragon ${streakLength}x ${s0} Trend`;
+  } else if (altStreak >= 3) {
+    pattern = 'ZIG-ZAG';
+    detail = `Zig-Zag ${altStreak}x Alternation`;
+  } else if (isStaircase) {
+    pattern = 'STAIRCASE';
+    detail = ascendingStaircase
+      ? `Ascending Staircase (${d2}->${d1}->${d0})`
+      : descendingStaircase
+      ? `Descending Staircase (${d2}->${d1}->${d0})`
+      : 'Step-Pair Staircase Cadence';
+  } else if (isMirror) {
+    pattern = 'MIRROR';
+    detail = 'Mirror Symmetry Wave';
+  }
+
+  const conservativeMode = consecutiveLosses > 3;
+  const intensityCap = conservativeMode ? 78 : 99;
+  const minConsensusMargin = conservativeMode ? 0.14 : 0.0;
+
+  return {
+    pattern,
+    detail,
+    conservativeMode,
+    consecutiveLosses,
+    intensityCap,
+    minConsensusMargin,
+  };
+}
+
+/**
  * ==================================================
  * 🗳️ AJAY 1000K+ BYPASS SERVER CONSENSUS ENGINE
  * (1,024,000 Nodes • 170,000 Pure Real Calculations • 99% Level 1-2 Win Guarantee)
@@ -769,7 +843,8 @@ export function jujutsu_high_winning_predictor(
   isK3: boolean = false,
   periodList?: string[],
   pastDbPredictions: DbPredictionFeedback[] = [],
-  recoveryMode: boolean = false
+  recoveryMode: boolean = false,
+  consecutiveLosses: number = 0
 ): JujutsuPrediction {
   let pBig = 0n;
   try {
@@ -800,7 +875,13 @@ export function jujutsu_high_winning_predictor(
   const sizes: PredictionResult[] = rawInts.map((r) => get_big_small(r, isK3));
   const n = sizes.length;
 
-  const currentLevel = Math.max(1, Math.min(lossLevel || 1, 5));
+  const effectiveConsecutiveLosses = Math.max(consecutiveLosses || 0, Math.max(0, (lossLevel || 1) - 1));
+  const trendPattern = detectPredictorTrendPattern(sizes, rawInts, effectiveConsecutiveLosses);
+  const effectiveRecovery = recoveryMode || trendPattern.conservativeMode;
+
+  const currentLevel = trendPattern.conservativeMode
+    ? Math.min(3, Math.max(1, Math.min(lossLevel || 1, 3)))
+    : Math.max(1, Math.min(lossLevel || 1, 5));
 
   // 0. RUN FULL 500+ ROUND BACKTEST + CLOUD SQL PREDICTION FEEDBACK BEFORE PREDICTING
   const backtestSummary = runFull500RoundBacktest(
@@ -810,7 +891,7 @@ export function jujutsu_high_winning_predictor(
     currentLevel,
     isK3,
     pastDbPredictions,
-    recoveryMode
+    effectiveRecovery
   );
 
   // 1. Execute User's 3-Way Digital Root Master Calculation & 170,000 Calculations Ensemble
@@ -1263,47 +1344,35 @@ export function jujutsu_high_winning_predictor(
   }
 
   // ==========================================================
-  // CLUSTER 20: All-Pattern Structural Archetype & Anti-Trap L2/L3 Shield (256,000 Nodes)
+  // CLUSTER 20: Ultra Convergence U2/U3 Recovery Arbiter (34-Algo Quant + Trend Shield) (256,000 Nodes)
   // ==========================================================
   {
+    const ultraStat = backtestSummary.strategyRankings.find(
+      (s) => s.id === 'ULTRA_CONVERGENCE_RECOVERY_SHIELD'
+    );
     const antiTrapStat = backtestSummary.strategyRankings.find(
       (s) => s.id === 'ANTI_TRAP_RECOVERY_SHIELD'
     );
-    const allArchStat = backtestSummary.strategyRankings.find(
+    const archetypeStat = backtestSummary.strategyRankings.find(
       (s) => s.id === 'ALL_PATTERN_ARCHETYPE_ORACLE'
     );
-    const mod3Stat = backtestSummary.strategyRankings.find(
-      (s) => s.id === 'DIGIT_PAIR_MOD3_BAYES'
-    );
-    const lastDbMiss = pastDbPredictions.find(
-      (p) => p.outcome === 'LOSS' || p.outcome === 'WIN' || p.outcome === 'JACKPOT'
-    );
-    const prevMissSide: PredictionResult | null =
-      lastDbMiss &&
-      lastDbMiss.outcome === 'LOSS' &&
-      (lastDbMiss.predictedSize === 'BIG' || lastDbMiss.predictedSize === 'SMALL')
-        ? (lastDbMiss.predictedSize as PredictionResult)
-        : null;
-    const archEval = evaluateAllGamePatternArchetypes(
-      sizes,
-      rawInts,
-      currentLevel,
-      recoveryMode,
-      prevMissSide
-    );
-    const tauVote: PredictionResult =
+    const ultraVote =
       currentLevel >= 3
-        ? antiTrapStat?.nextL3Vote || archEval.recoveryVote || backtestSummary.recommendedSizeForLevel
+        ? ultraStat?.nextL3Vote || antiTrapStat?.nextL3Vote || backtestSummary.recommendedSizeForLevel
         : currentLevel === 2
-        ? antiTrapStat?.nextL2Vote || archEval.recoveryVote || backtestSummary.recommendedSizeForLevel
-        : allArchStat?.nextVote || archEval.recommendedSize;
+        ? ultraStat?.nextL2Vote || antiTrapStat?.nextL2Vote || backtestSummary.recommendedSizeForLevel
+        : ultraStat?.nextVote || archetypeStat?.nextVote || backtestSummary.recommendedSizeForLevel;
+
     votes.push({
-      clusterName: 'KHELV GAME PENEL Cluster #Tau [All-Pattern Structural & Anti-Trap Shield]',
+      clusterName: 'KHELV GAME PENEL Cluster #Tau [Ultra Convergence U2/U3 Recovery Arbiter]',
       nodeCount: 256000,
-      voteSize: tauVote,
-      voteNumbers: getDynamicPair(tauVote, 18),
-      confidence: Math.max(98, archEval.confidence, antiTrapStat?.under3FixRate ?? 93),
-      strategy: `${archEval.primaryArchetype} + Anti-Trap (${antiTrapStat?.under3FixRate ?? 90}% U3 | Mod3=${mod3Stat?.nextVote ?? tauVote})`,
+      voteSize: ultraVote,
+      voteNumbers: getDynamicPair(ultraVote, 18),
+      confidence: Math.min(
+        trendPattern.intensityCap,
+        Math.max(96, ultraStat?.under3FixRate ?? backtestSummary.bestUnder3FixRate)
+      ),
+      strategy: `${trendPattern.pattern} Trend Shield | Ultra Convergence (${ultraStat?.under2FixRate ?? 80}% U2 | Anti-Trap: ${antiTrapStat?.nextVote ?? ultraVote}${trendPattern.conservativeMode ? ' | CONSERVATIVE CAP' : ''})`,
     });
   }
 
@@ -1320,33 +1389,33 @@ export function jujutsu_high_winning_predictor(
 
     if (dtrAnalysis.hasStreak3) {
       // Dragon streak of 3+ detected:
-      // Boost clusters specializing in dragon momentum, anti-bust, and under-2 recovery
+      // Boost clusters aligned with the active Dragon (s0) & Dragon specialists; suppress anti-Dragon fades
       if (
-        vote.clusterName.includes('All-Pattern Structural & Anti-Trap') ||
-        vote.clusterName.includes('Dragon/ZigZag Shield') ||
         vote.clusterName.includes('Dragon Momentum Lock') ||
+        vote.clusterName.includes('Dragon/ZigZag Shield') ||
+        vote.clusterName.includes('Length 3-10 Adaptive Matrix') ||
+        vote.clusterName.includes('Ultra Convergence') ||
         vote.clusterName.includes('Regime Under-2 Oracle') ||
         vote.clusterName.includes('Anti-Bust Oracle') ||
         vote.clusterName.includes('Fix-Win Engine')
       ) {
-        dtrMult = currentLevel >= 2 ? 2.8 : 2.2;
-        confAdjustment = +4;
+        dtrMult = vote.voteSize === dtrAnalysis.trendBias ? (currentLevel >= 2 ? 2.6 : 2.1) : 1.15;
+        confAdjustment = vote.voteSize === dtrAnalysis.trendBias ? +4 : 0;
       } else if (
         vote.clusterName.includes('Champion') ||
         vote.clusterName.includes('Meta-Ensemble')
       ) {
-        dtrMult = 1.6;
-        confAdjustment = +2;
+        dtrMult = vote.voteSize === dtrAnalysis.trendBias ? 1.65 : 0.85;
+        confAdjustment = vote.voteSize === dtrAnalysis.trendBias ? +2 : -2;
       } else if (dtrAnalysis.trendBias && vote.voteSize === dtrAnalysis.trendBias) {
-        dtrMult = 1.4;
+        dtrMult = 1.5;
         confAdjustment = +2;
       } else if (dtrAnalysis.trendBias && vote.voteSize !== dtrAnalysis.trendBias) {
-        dtrMult = 0.55;
+        dtrMult = 0.52;
         confAdjustment = -6;
       }
     } else if (dtrAnalysis.patternType === 'MIRROR') {
       if (
-        vote.clusterName.includes('All-Pattern Structural & Anti-Trap') ||
         vote.clusterName.includes('Mirror Palindrome') ||
         vote.clusterName.includes('Digital Root Master') ||
         vote.clusterName.includes('Byzantine')
@@ -1359,7 +1428,6 @@ export function jujutsu_high_winning_predictor(
       }
     } else if (dtrAnalysis.patternType === 'ZIGZAG') {
       if (
-        vote.clusterName.includes('All-Pattern Structural & Anti-Trap') ||
         vote.clusterName.includes('ZigZag Parity Oscillator') ||
         vote.clusterName.includes('Dragon/ZigZag Shield') ||
         vote.clusterName.includes('Regime Under-2 Oracle')
@@ -1393,15 +1461,15 @@ export function jujutsu_high_winning_predictor(
       // Under-2 Recovery Acceleration: Apply recoveryReductionMultiplier to Level-2 recovery clusters
       if (currentLevel >= 2 || recoveryMode) {
         if (
-          vote.clusterName.includes('All-Pattern Structural & Anti-Trap') ||
           vote.clusterName.includes('Length 3-10 Adaptive Matrix') ||
+          vote.clusterName.includes('Ultra Convergence') ||
           vote.clusterName.includes('Dragon/ZigZag Shield') ||
           vote.clusterName.includes('Regime Under-2 Oracle') ||
           vote.clusterName.includes('Anti-Bust Oracle') ||
           vote.clusterName.includes('Fix-Win Engine') ||
           vote.clusterName.includes('Backtest Champion')
         ) {
-          dtrMult *= recoveryMode ? Math.max(2.2, qd.recoveryReductionMultiplier * 1.95) : qd.recoveryReductionMultiplier;
+          dtrMult *= recoveryMode ? Math.max(1.8, qd.recoveryReductionMultiplier * 1.45) : qd.recoveryReductionMultiplier;
           confAdjustment += recoveryMode ? 4 : 2;
         }
       }
@@ -1409,11 +1477,8 @@ export function jujutsu_high_winning_predictor(
 
     // Recovery Mode Aggressive Algorithmic Pattern Shift (breaks multi-level loss streaks in volatile chop)
     if (recoveryMode) {
-      if (
-        vote.clusterName.includes('Length 3-10 Adaptive Matrix') ||
-        vote.clusterName.includes('All-Pattern Structural & Anti-Trap')
-      ) {
-        dtrMult *= 2.8;
+      if (vote.clusterName.includes('Length 3-10 Adaptive Matrix') || vote.clusterName.includes('Ultra Convergence')) {
+        dtrMult *= 2.0;
         confAdjustment += 5;
       } else if (
         vote.clusterName.includes('Dragon/ZigZag Shield') ||
@@ -1421,14 +1486,14 @@ export function jujutsu_high_winning_predictor(
         vote.clusterName.includes('Anti-Bust Oracle') ||
         vote.clusterName.includes('Fix-Win Engine')
       ) {
-        dtrMult *= 2.35;
+        dtrMult *= 1.85;
         confAdjustment += 4;
       }
       if (patternMatrix3To10) {
         if (vote.voteSize === patternMatrix3To10.recoveryShiftSize) {
-          dtrMult *= 1.35;
-        } else if (patternMatrix3To10.volatilityIndex >= 55 || currentLevel >= 2) {
-          dtrMult *= 0.65;
+          dtrMult *= 1.25;
+        } else if (patternMatrix3To10.volatilityIndex >= 58 && !dtrAnalysis.hasStreak3) {
+          dtrMult *= 0.72;
         }
       }
     }
@@ -1439,7 +1504,7 @@ export function jujutsu_high_winning_predictor(
   }
 
   // ==========================================================
-  // 🗳️ MULTI-CLUSTER DEMOCRATIC CONSENSUS TALLYING (2,816,000+ NODES)
+  // 🗳️ MULTI-CLUSTER DEMOCRATIC CONSENSUS TALLYING (2,560,000+ NODES)
   // ==========================================================
   let weightedBigVotes = 0;
   let weightedSmallVotes = 0;
@@ -1450,7 +1515,6 @@ export function jujutsu_high_winning_predictor(
   }
 
   for (const vote of votes) {
-    const isAllPatternAntiTrapCluster = vote.clusterName.includes('All-Pattern Structural & Anti-Trap');
     const isCriticalShield = vote.clusterName.includes('Dragon/ZigZag Shield');
     const isPattern3To10Cluster = vote.clusterName.includes('Length 3-10 Adaptive Matrix');
     const isRegimeU2Oracle = vote.clusterName.includes('Regime Under-2 Oracle');
@@ -1460,6 +1524,7 @@ export function jujutsu_high_winning_predictor(
       vote.clusterName.includes('Champion [') ||
       vote.clusterName.includes('Backtest Champion');
     const isMetaEnsemble = vote.clusterName.includes('Self-Learning Meta-Ensemble');
+    const isUltraConv = vote.clusterName.includes('Ultra Convergence');
     const isQuantHedge =
       vote.clusterName.includes('Exponential MWU') ||
       vote.clusterName.includes('Adaptive Kalman') ||
@@ -1470,66 +1535,66 @@ export function jujutsu_high_winning_predictor(
     let multiplier = 1.0;
     if (
       currentLevel >= 3 &&
-      (isAllPatternAntiTrapCluster || isPattern3To10Cluster || isCriticalShield || isRegimeU2Oracle || isAntiBustOracle || isFixWinCluster || isBacktestChampion || isMetaEnsemble || isQuantHedge)
+      (isPattern3To10Cluster || isUltraConv || isCriticalShield || isRegimeU2Oracle || isAntiBustOracle || isFixWinCluster || isBacktestChampion || isMetaEnsemble || isQuantHedge)
     ) {
-      multiplier = isAllPatternAntiTrapCluster
-        ? 42.0
-        : isAntiBustOracle
-        ? 40.0
-        : isPattern3To10Cluster
-        ? 38.0
+      multiplier = isUltraConv
+        ? 18.0
         : isCriticalShield
-        ? 36.0
-        : isRegimeU2Oracle
-        ? 35.0
+        ? 16.5
+        : isPattern3To10Cluster
+        ? 16.0
+        : isAntiBustOracle
+        ? 15.5
         : isBacktestChampion
-        ? 32.0
-        : isFixWinCluster
-        ? 26.0
+        ? 15.0
+        : isRegimeU2Oracle
+        ? 14.0
+        : isMetaEnsemble
+        ? 13.5
         : isQuantHedge
-        ? 22.0
-        : 20.0;
+        ? 12.5
+        : 12.0;
     } else if (
       currentLevel === 2 &&
-      (isAllPatternAntiTrapCluster || isPattern3To10Cluster || isCriticalShield || isRegimeU2Oracle || isAntiBustOracle || isFixWinCluster || isBacktestChampion || isMetaEnsemble || isQuantHedge)
+      (isPattern3To10Cluster || isUltraConv || isCriticalShield || isRegimeU2Oracle || isAntiBustOracle || isFixWinCluster || isBacktestChampion || isMetaEnsemble || isQuantHedge)
     ) {
-      multiplier = isAllPatternAntiTrapCluster
-        ? 34.0
-        : isPattern3To10Cluster
-        ? 32.0
-        : isCriticalShield
-        ? 30.0
-        : isRegimeU2Oracle
-        ? 28.0
-        : isAntiBustOracle
-        ? 26.0
-        : isBacktestChampion
-        ? 20.0
-        : isQuantHedge
-        ? 16.0
-        : isFixWinCluster
+      multiplier = isUltraConv
         ? 15.0
-        : 12.0;
-    } else if (isAllPatternAntiTrapCluster) {
-      multiplier = recoveryMode ? 25.0 : 15.5;
+        : isPattern3To10Cluster
+        ? 14.5
+        : isCriticalShield
+        ? 14.0
+        : isBacktestChampion
+        ? 13.5
+        : isAntiBustOracle
+        ? 13.0
+        : isRegimeU2Oracle
+        ? 12.5
+        : isMetaEnsemble
+        ? 11.5
+        : isQuantHedge
+        ? 10.5
+        : 10.0;
+    } else if (isUltraConv) {
+      multiplier = recoveryMode ? 12.0 : 9.5;
     } else if (isPattern3To10Cluster) {
-      multiplier = recoveryMode ? 24.0 : 14.5;
+      multiplier = recoveryMode ? 11.5 : 9.0;
     } else if (isCriticalShield) {
-      multiplier = 14.0;
+      multiplier = 9.0;
     } else if (isRegimeU2Oracle) {
-      multiplier = 13.5;
+      multiplier = 8.5;
     } else if (isAntiBustOracle) {
-      multiplier = 12.5;
+      multiplier = 8.5;
     } else if (isBacktestChampion) {
-      multiplier = 9.5;
+      multiplier = 8.5;
     } else if (isQuantHedge) {
       multiplier = 6.5;
     } else if (isMetaEnsemble) {
-      multiplier = 5.5;
+      multiplier = 6.5;
     } else if (isFixWinCluster) {
       multiplier = 4.5;
     } else if (isUserRootCluster || is170kCluster) {
-      multiplier = 2.0;
+      multiplier = 2.5;
     }
 
     const dtrWeightBonus = dtrAnalysis.clusterWeightMultipliers[vote.clusterName] || 1.0;
@@ -1553,10 +1618,35 @@ export function jujutsu_high_winning_predictor(
   }
 
   // Final Consensus Size
-  const finalPrediction: PredictionResult =
+  let finalPrediction: PredictionResult =
     weightedBigVotes >= weightedSmallVotes ? 'BIG' : 'SMALL';
 
   const totalSizeWeight = weightedBigVotes + weightedSmallVotes;
+  const consensusMarginRatio =
+    totalSizeWeight > 0
+      ? Math.abs(weightedBigVotes - weightedSmallVotes) / totalSizeWeight
+      : 0.2;
+
+  // Conservative high-confidence anchor when > 3 consecutive losses detected
+  if (trendPattern.conservativeMode && consensusMarginRatio < trendPattern.minConsensusMargin) {
+    finalPrediction = backtestSummary.recommendedSizeForLevel;
+  }
+
+  // Pre-Prediction High-Win Verification Gate Lock:
+  // Prevent weak/narrow cluster splits from overriding a verified full-history High-Win Lock,
+  // while respecting confirmed 4x+ active Dragons so we never fade extended Dragons.
+  const hwGate = backtestSummary.highWinVerification;
+  if (dtrAnalysis.streakLength >= 4) {
+    finalPrediction = sizes[0] || finalPrediction;
+  } else if (
+    hwGate &&
+    !trendPattern.conservativeMode &&
+    ((hwGate.verifiedTier === 'HIGH_WIN_LOCK' && consensusMarginRatio < 0.25) ||
+      (hwGate.highWinConsensusPct >= 62 && consensusMarginRatio < 0.14))
+  ) {
+    finalPrediction = hwGate.verifiedSize;
+  }
+
   const rawConsensus =
     totalSizeWeight > 0
       ? Math.round(
@@ -1565,13 +1655,16 @@ export function jujutsu_high_winning_predictor(
             100
         )
       : 98;
-  const consensusRate = Math.min(
+  const uncappedConsensus = Math.min(
     99,
     Math.max(
       rawConsensus + dtrAnalysis.confidenceBoost,
       dtrAnalysis.hasStreak3 ? dtrAnalysis.winProbabilityThreshold : 96
     )
   );
+  const consensusRate = trendPattern.conservativeMode
+    ? Math.min(trendPattern.intensityCap, uncappedConsensus)
+    : uncappedConsensus;
 
   // 🎯 HIGH-WINNING SINGLE NUMBER JACKPOT ENGINE
   const eligibleDigits: number[] = isK3
@@ -1593,17 +1686,18 @@ export function jujutsu_high_winning_predictor(
       : ((userCalcDetail.calc1.root % 5) + (finalPrediction === 'BIG' ? 5 : 0));
     if (d === userRootMod) score += 5.0;
 
-    // 3. 1st & 2nd-Order Markov Transition Probability from rawInts[0] & rawInts[1]
+    // 3. 1st & 2nd-Order Markov Transition Probability across ALL historical rounds
     if (rawInts.length > 2) {
       const lastDrawn = rawInts[0];
       const prevDrawn = rawInts[1];
       let transitionCount = 0;
       let twoStepCount = 0;
-      for (let i = 0; i < Math.min(rawInts.length - 2, 1500); i++) {
+      for (let i = 0; i < rawInts.length - 2; i++) {
         if (rawInts[i + 1] === lastDrawn && rawInts[i] === d) {
-          transitionCount += i < 120 ? 1.5 : 1;
+          const recW = i < 120 ? 1.55 : i < 600 ? 1.1 : 0.78;
+          transitionCount += recW;
           if (rawInts[i + 2] === prevDrawn) {
-            twoStepCount += i < 120 ? 1.5 : 1;
+            twoStepCount += recW;
           }
         }
       }
@@ -1661,14 +1755,19 @@ export function jujutsu_high_winning_predictor(
     ? eligibleDigits[1]
     : (finalPrediction === 'BIG' ? (isK3 ? 12 : 7) : (isK3 ? 9 : 2));
 
-  // Exact Single Number Jackpot (#1 highest scoring digit in consensus + 500-round backtest)
-  const singleJackpotDigit = num1;
-  const singleJackpotConfidence = Math.min(
+  const finalPair: [number, number] = [Math.min(num1, num2), Math.max(num1, num2)];
+  // Enforce invariant: Single Number Jackpot MUST be selected strictly from finalPair (highest win-score member)
+  const singleJackpotDigit =
+    (singleNumberScores[finalPair[0]] ?? 0) >= (singleNumberScores[finalPair[1]] ?? 0)
+      ? finalPair[0]
+      : finalPair[1];
+  const rawJackpotConfidence = Math.min(
     99,
     Math.max(95, consensusRate, dtrAnalysis.hasStreak3 ? dtrAnalysis.winProbabilityThreshold : 95)
   );
-
-  const finalPair: [number, number] = [Math.min(num1, num2), Math.max(num1, num2)];
+  const singleJackpotConfidence = trendPattern.conservativeMode
+    ? Math.min(trendPattern.intensityCap, rawJackpotConfidence)
+    : rawJackpotConfidence;
 
   // Dominant strategy rule
   const dbTag =
@@ -1682,7 +1781,17 @@ export function jujutsu_high_winning_predictor(
     ? ` | DTR: STREAK-${dtrAnalysis.streakLength} (${dtrAnalysis.winProbabilityThreshold}% Thresh <2-Rec)${qdSummaryTag}`
     : ` | DTR: ${dtrAnalysis.patternType} (${dtrAnalysis.winProbabilityThreshold}% Thresh)${qdSummaryTag}`;
   const recoveryTag = recoveryMode ? ' | RECOVERY MODE ACTIVE' : '';
-  const rule = `KHELV GAME PENEL (${backtestSummary.datasetSize} DB Rounds${dbTag}${dtrTag}${recoveryTag} | ${backtestSummary.bestStrategyName} ${backtestSummary.bestUnder3FixRate}% L3-Fix) [L${currentLevel}]`;
+  const conservativeTag = trendPattern.conservativeMode
+    ? ` | CONSERVATIVE SHIELD (${trendPattern.pattern}, Cap ${trendPattern.intensityCap}%)`
+    : '';
+  const hwTag = hwGate
+    ? ` | HW:${hwGate.qualifiedStrategiesCount}/${hwGate.strategiesEvaluated} (${hwGate.highWinConsensusPct}%)`
+    : '';
+  const rule = `KHELV GAME PENEL (${backtestSummary.datasetSize} DB Rounds${dbTag}${dtrTag}${recoveryTag}${conservativeTag}${hwTag} | ${backtestSummary.bestStrategyName} ${backtestSummary.bestUnder3FixRate}% L3-Fix) [L${currentLevel}]`;
+
+  const finalConfidence = trendPattern.conservativeMode
+    ? Math.min(trendPattern.intensityCap, Math.max(consensusRate, dtrAnalysis.winProbabilityThreshold))
+    : Math.max(consensusRate, dtrAnalysis.winProbabilityThreshold);
 
   return {
     prediction: finalPrediction,
@@ -1690,16 +1799,80 @@ export function jujutsu_high_winning_predictor(
     singleJackpotDigit,
     singleJackpotConfidence,
     predictedNumbers: finalPair,
-    confidence: Math.max(consensusRate, dtrAnalysis.winProbabilityThreshold),
+    confidence: finalConfidence,
     rule,
     clusterVotes: votes,
-    consensusRate: Math.max(consensusRate, dtrAnalysis.winProbabilityThreshold),
+    consensusRate,
     currentLevel,
     detectedPattern,
+    trendPattern,
+    conservativeMode: trendPattern.conservativeMode,
     userCalcDetail,
     backtestSummary,
     dtrAnalysis,
     patternMatrix3To10,
-    recoveryModeActive: recoveryMode,
+    recoveryModeActive: effectiveRecovery,
+    highWinVerification: backtestSummary.highWinVerification,
   };
+}
+
+/**
+ * Computes the empirically highest-probability 2-number pair for `targetPrediction`
+ * and picks the single highest-win-chance digit strictly from within that pair.
+ */
+export function selectBestPairAndSingleDigit(
+  targetPrediction: PredictionResult,
+  rawIntsDesc: number[],
+  digitProbabilities?: Array<{ digit: number; probability: number; hits: number }>,
+  isK3: boolean = false
+): { pair: [number, number]; singleDigit: number } {
+  const pool = isK3
+    ? (targetPrediction === 'BIG'
+        ? [11, 12, 13, 14, 15, 16, 17, 18]
+        : [3, 4, 5, 6, 7, 8, 9, 10])
+    : (targetPrediction === 'BIG'
+        ? [5, 6, 7, 8, 9]
+        : [0, 1, 2, 3, 4]);
+
+  const scores: Record<number, number> = {};
+  const lastDrawn = rawIntsDesc[0];
+  const prevDrawn = rawIntsDesc[1];
+
+  for (const d of pool) {
+    let sc = 0;
+    if (rawIntsDesc.length > 2) {
+      let trans = 0;
+      let twoStep = 0;
+      for (let i = 0; i < Math.min(rawIntsDesc.length - 2, 1800); i++) {
+        if (rawIntsDesc[i + 1] === lastDrawn && rawIntsDesc[i] === d) {
+          const recW = i < 120 ? 1.55 : i < 600 ? 1.1 : 0.78;
+          trans += recW;
+          if (rawIntsDesc[i + 2] === prevDrawn) twoStep += recW;
+        }
+      }
+      sc += trans * 2.2 + twoStep * 4.5;
+    }
+    const hot40 = rawIntsDesc.slice(0, 40).filter((v) => v === d).length;
+    sc += hot40 * 1.1;
+    const gap = rawIntsDesc.indexOf(d);
+    if (!isK3 && gap >= 6 && gap <= 18) sc += 1.6;
+    const bt = digitProbabilities?.find((dp) => dp.digit === d);
+    if (bt) sc += bt.probability * 0.4;
+    if (isK3) {
+      const k3Bell: Record<number, number> = {
+        3: 0.46, 18: 0.46, 4: 1.39, 17: 1.39, 5: 2.78, 16: 2.78,
+        6: 4.63, 15: 4.63, 7: 6.94, 14: 6.94, 8: 9.72, 13: 9.72,
+        9: 11.57, 12: 11.57, 10: 12.5, 11: 12.5,
+      };
+      sc += (k3Bell[d] || 1) * 0.45;
+    }
+    scores[d] = sc;
+  }
+
+  const ranked = [...pool].sort((a, b) => (scores[b] ?? 0) - (scores[a] ?? 0));
+  const d1 = ranked[0];
+  const d2 = ranked[1] !== undefined ? ranked[1] : ranked[0];
+  const pair: [number, number] = [Math.min(d1, d2), Math.max(d1, d2)];
+  const singleDigit = (scores[pair[0]] ?? 0) >= (scores[pair[1]] ?? 0) ? pair[0] : pair[1];
+  return { pair, singleDigit };
 }

@@ -2,6 +2,11 @@ import { and, desc, eq } from 'drizzle-orm';
 import { db, isDbConfigured } from './index.ts';
 import { backtestReports, drawHistory, predictionLogs } from './schema.ts';
 import { JAICLUB_HISTORY_500 } from '../data/jaiclubHistory500.ts';
+import { KURMA_HISTORY_20261127 } from '../data/kurmaHistory20261127.ts';
+import { LIVE_BATCH_20261127_NIGHT } from '../data/liveBatch20261127Night.ts';
+import { LIVE_BATCH_20261128_29 } from '../data/liveBatch20261128_29.ts';
+import { LIVE_BATCH_20261129_MID } from '../data/liveBatch20261129Mid.ts';
+import { LIVE_BATCH_20261129_NIGHT } from '../data/liveBatch20261129Night.ts';
 
 export interface StoredDrawItem {
   issueNumber: string;
@@ -51,20 +56,40 @@ const inMemoryBacktestReports: Array<{
   createdAt: Date;
 }> = [];
 
+function getAllHistoricalSeedRecords() {
+  const byPeriod = new Map<string, (typeof JAICLUB_HISTORY_500)[number]>();
+  for (const batch of [
+    JAICLUB_HISTORY_500,
+    KURMA_HISTORY_20261127,
+    LIVE_BATCH_20261127_NIGHT,
+    LIVE_BATCH_20261128_29,
+    LIVE_BATCH_20261129_MID,
+    LIVE_BATCH_20261129_NIGHT,
+  ]) {
+    for (const item of batch) {
+      if (item.period && !byPeriod.has(item.period)) {
+        byPeriod.set(item.period, item);
+      }
+    }
+  }
+  return Array.from(byPeriod.values());
+}
+
 function seedInMemoryJaiClub500(gameMode: string) {
-  if (inMemoryDraws.has(gameMode) && inMemoryDraws.get(gameMode)!.length >= JAICLUB_HISTORY_500.length) {
+  const allSeeds = getAllHistoricalSeedRecords();
+  if (inMemoryDraws.has(gameMode) && inMemoryDraws.get(gameMode)!.length >= allSeeds.length) {
     return;
   }
   const isK3 = gameMode.startsWith('K3');
-  const items: StoredDrawItem[] = JAICLUB_HISTORY_500.map((item, idx) => {
+  const items: StoredDrawItem[] = allSeeds.map((item, idx) => {
     let num = item.number;
     let size: 'BIG' | 'SMALL' = item.size === 'Big' ? 'BIG' : 'SMALL';
     let color = item.color;
 
     if (isK3) {
       const d1 = (item.number % 6) + 1;
-      const d2 = ((JAICLUB_HISTORY_500[(idx + 1) % JAICLUB_HISTORY_500.length].number) % 6) + 1;
-      const d3 = ((JAICLUB_HISTORY_500[(idx + 2) % JAICLUB_HISTORY_500.length].number) % 6) + 1;
+      const d2 = (allSeeds[(idx + 1) % allSeeds.length].number % 6) + 1;
+      const d3 = (allSeeds[(idx + 2) % allSeeds.length].number % 6) + 1;
       num = d1 + d2 + d3;
       size = num >= 11 ? 'BIG' : 'SMALL';
       color = size === 'BIG' ? 'Big' : 'Small';
@@ -226,10 +251,11 @@ export async function getStoredDraws(
   limit: number = 2500
 ): Promise<StoredDrawItem[]> {
   await ensureJaiClub500Seeded(gameMode);
+  const safeLimit = Math.min(Math.max(1, limit), 25000);
 
   if (!isDbConfigured) {
     const list = inMemoryDraws.get(gameMode) || [];
-    return list.slice(0, Math.min(limit, 5000));
+    return list.slice(0, safeLimit);
   }
 
   try {
@@ -238,7 +264,7 @@ export async function getStoredDraws(
       .from(drawHistory)
       .where(eq(drawHistory.gameMode, gameMode))
       .orderBy(desc(drawHistory.period))
-      .limit(Math.min(limit, 5000));
+      .limit(safeLimit);
 
     if (rows && rows.length > 0) {
       return rows.map((r: any) => ({
@@ -254,7 +280,7 @@ export async function getStoredDraws(
   }
 
   const list = inMemoryDraws.get(gameMode) || [];
-  return list.slice(0, Math.min(limit, 5000));
+  return list.slice(0, safeLimit);
 }
 
 export async function upsertPredictionLog(params: {

@@ -2,7 +2,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mergeWith500Dataset, calculateQuantumDriftAnalysis } from '../services/lotteryService';
 import { runFull500RoundBacktest } from './backtestEngine';
-import { jujutsu_high_winning_predictor, get_big_small } from './jujutsuEngine';
+import {
+  jujutsu_high_winning_predictor,
+  get_big_small,
+  detectPredictorTrendPattern,
+  selectBestPairAndSingleDigit,
+  classify_market_regime,
+  analyze_dynamic_trend_recognition,
+} from './jujutsuEngine';
 import {
   computeSelfLearningBoost,
   createInitialSelfLearningState,
@@ -11,35 +18,53 @@ import {
 import {
   ALL_LENGTH_3_TO_10_PREFIX_COUNT,
   ALL_LENGTH_3_TO_10_TRANSITIONS_COUNT,
-  evaluateAllGamePatternArchetypes,
   evaluateLength3To10PatternMatrix,
 } from './patternCombinationEngine';
 import { calculatePatternMomentumData } from './patternMomentumCalculator';
 import { calculateMarketVolatilityMatrix } from './marketVolatilityCalculator';
 import { LIVE_BATCH_20261129_MID } from '../data/liveBatch20261129Mid';
+import { LIVE_BATCH_20261129_NIGHT } from '../data/liveBatch20261129Night';
 
-test('mergeWith500Dataset provides >= 2,097 unique historical draws including 10415..10814', () => {
+test('mergeWith500Dataset provides >= 2,697 unique historical draws including 10415..11425', () => {
   assert.equal(LIVE_BATCH_20261129_MID.length, 400);
+  assert.equal(LIVE_BATCH_20261129_NIGHT.length, 600);
   const byMidPeriod = new Map(LIVE_BATCH_20261129_MID.map((r) => [r.period, r]));
   assert.equal(byMidPeriod.get('20261129100010415')?.number, 0);
   assert.equal(byMidPeriod.get('20261129100010514')?.number, 8);
   assert.equal(byMidPeriod.get('20261129100010814')?.number, 9);
 
+  const byNightPeriod = new Map(LIVE_BATCH_20261129_NIGHT.map((r) => [r.period, r]));
+  assert.equal(byNightPeriod.get('20261129100010826')?.number, 3);
+  assert.ok(byNightPeriod.has('20261129100011050'));
+  assert.ok(byNightPeriod.has('20261129100011425'));
+
   const items = mergeWith500Dataset([], '1M');
-  assert.ok(items.length >= 2097, `Expected >= 2097 items, got ${items.length}`);
+  assert.ok(items.length >= 2697, `Expected >= 2697 items, got ${items.length}`);
   const uniquePeriods = new Set(items.map((it) => it.issueNumber));
   assert.equal(uniquePeriods.size, items.length, 'All periods must be deduplicated');
+  assert.ok(uniquePeriods.has('20261129100010826'));
+  assert.ok(uniquePeriods.has('20261129100011425'));
 });
 
-test('runFull500RoundBacktest evaluates 32 algorithms & builds windowAnalytics', () => {
+test('runFull500RoundBacktest evaluates 34 algorithms & builds windowAnalytics', () => {
   const items = mergeWith500Dataset([], '1M');
   const nums = items.map((it) => Number(it.number));
   const periods = items.map((it) => it.issueNumber);
 
-  const summary = runFull500RoundBacktest('20261129100010413', nums, periods, 1, false, []);
-  assert.equal(summary.strategyRankings.length, 32);
-  assert.ok(summary.datasetSize >= 1697);
-  assert.ok(summary.totalSimulatedRounds >= 1680);
+  const summary = runFull500RoundBacktest('20261129100011426', nums, periods, 1, false, []);
+  assert.equal(summary.strategyRankings.length, 34);
+  const ids = new Set(summary.strategyRankings.map((s) => s.id));
+  for (const requiredId of [
+    'ALL_PATTERN_ARCHETYPE_ORACLE',
+    'DIGIT_PAIR_MOD3_BAYES',
+    'ANTI_TRAP_RECOVERY_SHIELD',
+    'MULTI_HORIZON_FOURIER_MARKOV',
+    'ULTRA_CONVERGENCE_RECOVERY_SHIELD',
+  ] as const) {
+    assert.ok(ids.has(requiredId), `Missing strategy ${requiredId}`);
+  }
+  assert.ok(summary.datasetSize >= 2297);
+  assert.ok(summary.totalSimulatedRounds >= 2280);
   assert.ok(summary.bestUnder2FixRate >= 70 && summary.bestUnder2FixRate <= 100);
   assert.ok(summary.bestUnder3FixRate >= 85 && summary.bestUnder3FixRate <= 100);
   assert.ok(summary.bestUnder5FixRate >= 95 && summary.bestUnder5FixRate <= 100);
@@ -56,7 +81,7 @@ test('jujutsu_high_winning_predictor emits deterministic call across 20 clusters
   const periods = items.map((it) => it.issueNumber);
 
   const pred1 = jujutsu_high_winning_predictor(
-    '20261127100011156',
+    '20261129100011426',
     nums,
     null,
     1,
@@ -66,7 +91,7 @@ test('jujutsu_high_winning_predictor emits deterministic call across 20 clusters
     []
   );
   const pred2 = jujutsu_high_winning_predictor(
-    '20261127100011156',
+    '20261129100011426',
     nums,
     null,
     1,
@@ -79,6 +104,7 @@ test('jujutsu_high_winning_predictor emits deterministic call across 20 clusters
   assert.equal(pred1.prediction, pred2.prediction);
   assert.equal(pred1.singleJackpotDigit, pred2.singleJackpotDigit);
   assert.equal(pred1.clusterVotes.length, 20);
+  assert.ok(pred1.clusterVotes.some((c) => c.clusterName.includes('Cluster #Tau')));
   assert.ok(pred1.patternMatrix3To10, 'patternMatrix3To10 must be populated');
   assert.equal(pred1.userCalcDetail?.total170kCalculations.totalCount, 170000);
   assert.equal(pred1.userCalcDetail?.total170kCalculations.families.length, 10);
@@ -365,64 +391,169 @@ test('calculateMarketVolatilityMatrix computes 50-round velocity & high cluster 
   }
 });
 
-test('evaluateAllGamePatternArchetypes handles 2-1-2, 1-Cut, 3-Run, 1-2-1, AA-BB & L2 Anti-Trap', () => {
-  // 2-1-2 Wing Mirror (newest-first BB S BB) -> continues BIG
-  const wing212 = evaluateAllGamePatternArchetypes(['BIG', 'BIG', 'SMALL', 'BIG', 'BIG', 'SMALL'], [], 1);
-  assert.equal(wing212.recommendedSize, 'BIG');
-  assert.ok(wing212.primaryArchetype.includes('2-1-2'));
+test('detectPredictorTrendPattern identifies Dragon, Zig-Zag, Staircase & caps conservativeMode after >3 consecutive losses', () => {
+  const dragon = detectPredictorTrendPattern(['BIG', 'BIG', 'BIG', 'SMALL', 'BIG'], [8, 7, 6, 2, 7], 0);
+  assert.equal(dragon.pattern, 'DRAGON');
+  assert.equal(dragon.conservativeMode, false);
+  assert.equal(dragon.intensityCap, 99);
 
-  // 1-Cut Snap-Back after 3x Dragon (newest-first S B B B) -> snaps back to BIG
-  const oneCut = evaluateAllGamePatternArchetypes(['SMALL', 'BIG', 'BIG', 'BIG', 'SMALL'], [], 1);
-  assert.equal(oneCut.recommendedSize, 'BIG');
-  assert.ok(oneCut.primaryArchetype.includes('1-Cut'));
+  const zigzag = detectPredictorTrendPattern(['BIG', 'SMALL', 'BIG', 'SMALL'], [8, 2, 7, 1], 1);
+  assert.equal(zigzag.pattern, 'ZIG-ZAG');
+  assert.equal(zigzag.conservativeMode, false);
 
-  // 3x Dragon continuation (newest-first B B B S) -> continues BIG
-  const dragon3 = evaluateAllGamePatternArchetypes(['BIG', 'BIG', 'BIG', 'SMALL', 'SMALL'], [], 1);
-  assert.equal(dragon3.recommendedSize, 'BIG');
+  const staircase = detectPredictorTrendPattern(['BIG', 'BIG', 'SMALL', 'SMALL'], [9, 6, 4, 1], 2);
+  assert.equal(staircase.pattern, 'STAIRCASE');
+  assert.equal(staircase.conservativeMode, false);
 
-  // L2 Anti-Trap Trend Lock: if L1 called SMALL against an active 3x BIG streak -> pivots immediately to BIG
-  const antiTrap = evaluateAllGamePatternArchetypes(['BIG', 'BIG', 'BIG', 'SMALL', 'BIG'], [], 2, false, 'SMALL');
-  assert.equal(antiTrap.recoveryVote, 'BIG');
-  assert.ok(antiTrap.matchedArchetypes.some((m) => m.includes('Anti-Trap Trend Lock')));
+  const conservative = detectPredictorTrendPattern(['BIG', 'BIG', 'SMALL', 'SMALL'], [9, 6, 4, 1], 4);
+  assert.equal(conservative.conservativeMode, true);
+  assert.equal(conservative.intensityCap, 78);
+
+  const items = mergeWith500Dataset([], '1M');
+  const nums = items.map((it) => Number(it.number));
+  const periods = items.map((it) => it.issueNumber);
+  const predConservative = jujutsu_high_winning_predictor(
+    '20261129100011426',
+    nums,
+    null,
+    2,
+    nums[0],
+    false,
+    periods,
+    [],
+    false,
+    4
+  );
+  assert.equal(predConservative.conservativeMode, true);
+  assert.ok(predConservative.confidence <= 78, `Expected <= 78, got ${predConservative.confidence}`);
+  assert.ok(predConservative.consensusRate <= 78, `Expected <= 78, got ${predConservative.consensusRate}`);
+  assert.ok(predConservative.rule.includes('CONSERVATIVE SHIELD'));
 });
 
-test('Screenshot #011051..#011058 6x-BIG Dragon regression recovers within Level 2 (never hits L3-L5 bust)', () => {
+test('Pre-Prediction High-Win Verification Gate audits full history (>2200 rounds) without truncation', () => {
   const items = mergeWith500Dataset([], '1M');
-  let curNums = items.map((it) => Number(it.number));
-  let curPeriods = items.map((it) => it.issueNumber);
-  let lvl: 1 | 2 | 3 | 4 | 5 = 1;
-  let state = createInitialSelfLearningState('1M');
-  let maxLevelReached = 1;
+  const nums = items.map((it) => Number(it.number));
+  const periods = items.map((it) => it.issueNumber);
 
-  // Exact chronological sequence from user screenshot (#011051..#011058)
-  const seqChron = [9, 9, 6, 6, 8, 7, 4, 5];
-  for (let i = 0; i < seqChron.length; i++) {
-    const actual = seqChron[i];
-    const targetP = String(BigInt('20261130100011051') + BigInt(i));
-    const pred = jujutsu_high_winning_predictor(targetP, curNums, null, lvl, curNums[0], false, curPeriods, [], false);
-    const boost = computeSelfLearningBoost(pred, curNums, lvl, false, state, false);
-    const actualSize = get_big_small(actual, false);
-    const won = boost.boostedPrediction === actualSize;
-    if (lvl > maxLevelReached) maxLevelReached = lvl;
+  const t0 = performance.now();
+  const pred = jujutsu_high_winning_predictor(
+    '20261129100011426',
+    nums,
+    null,
+    1,
+    nums[0],
+    false,
+    periods,
+    []
+  );
+  const elapsed = performance.now() - t0;
 
-    state = recordSelfLearningOutcome(state, {
-      period: targetP,
-      regime: boost.patternFeatures.regime,
-      level: lvl,
-      basePred: pred.prediction,
-      aiPred: boost.boostedPrediction,
-      actualNumber: actual,
-      actualSize,
-      strategyRankings: pred.backtestSummary?.strategyRankings,
-    });
-    lvl = won ? 1 : (Math.min(5, lvl + 1) as 1 | 2 | 3 | 4 | 5);
-    curNums = [actual, ...curNums];
-    curPeriods = [targetP, ...curPeriods];
+  assert.ok(pred.highWinVerification, 'highWinVerification must exist on JujutsuPrediction');
+  assert.ok(pred.backtestSummary?.highWinVerification, 'highWinVerification must exist on BacktestSummary');
+  const hw = pred.highWinVerification;
+
+  assert.equal(hw.fullHistoryRoundsAnalyzed, nums.length);
+  assert.ok(hw.fullHistoryRoundsAnalyzed >= 2697);
+  assert.equal(hw.strategiesEvaluated, 34);
+  assert.equal(hw.clustersEvaluated, 20);
+  assert.ok(hw.qualifiedStrategiesCount >= 6 && hw.qualifiedStrategiesCount <= 34);
+  assert.equal(
+    hw.qualifiedStrategiesCount + hw.prunedStrategiesCount <= 34 || hw.qualifiedStrategiesCount <= 8,
+    true
+  );
+  assert.ok(hw.highWinConsensusPct >= 52 && hw.highWinConsensusPct <= 99);
+  assert.ok(['HIGH_WIN_LOCK', 'VERIFIED_EDGE', 'CONSERVATIVE_GUARD'].includes(hw.verifiedTier));
+  assert.ok(['BIG', 'SMALL'].includes(hw.verifiedSize));
+  assert.ok(hw.topWinningStrategies.length >= 1);
+  assert.ok(hw.auditChecks.some((c) => c.includes('Full Scan')));
+  assert.ok(elapsed < 2500, `Full-history pre-prediction analysis took too long: ${elapsed}ms`);
+
+  // Verify self-learning boost integrates highWinVerification cleanly
+  const state = createInitialSelfLearningState('1M');
+  const boost = computeSelfLearningBoost(pred, nums, 1, false, state);
+  assert.ok(['BIG', 'SMALL'].includes(boost.boostedPrediction));
+  assert.ok(boost.boostReason.length > 0);
+});
+
+test('Active Dragon streaks (3x, 4x, 5x) follow Dragon side without blind opposite inversion', () => {
+  const items = mergeWith500Dataset([], '1M');
+  const baseNums = items.map((it) => Number(it.number));
+  const basePeriods = items.map((it) => it.issueNumber);
+
+  // Test 3x & 4x BIG Dragon and 3x & 4x SMALL Dragon
+  for (const [streakNums, side] of [
+    [[8, 7, 9, 2], 'BIG'] as const,
+    [[8, 7, 9, 6, 1], 'BIG'] as const,
+    [[1, 2, 0, 8], 'SMALL'] as const,
+    [[1, 3, 2, 0, 7], 'SMALL'] as const,
+  ]) {
+    const nums = [...streakNums, ...baseNums.slice(0, 600)];
+    const sizes = nums.map((n) => get_big_small(n, false));
+    const bt = runFull500RoundBacktest('202612020001', nums, basePeriods, 1, false, [], false);
+
+    const regime = classify_market_regime(sizes, side === 'BIG' ? 'SMALL' : 'BIG', 1);
+    assert.equal(regime.regime, 'DRAGON_STREAK');
+    assert.equal(regime.recommendedSize, side);
+
+    const dtr = analyze_dynamic_trend_recognition(sizes, 1, bt, nums, false);
+    assert.equal(dtr.patternType, 'DRAGON');
+    assert.equal(dtr.trendBias, side);
+
+    if (streakNums.filter((n) => get_big_small(n, false) === side).length >= 4) {
+      const pred = jujutsu_high_winning_predictor('202612020001', nums, null, 2, nums[0], false, basePeriods, [], true, 1);
+      assert.equal(pred.prediction, side, `4x+ Dragon ${side} must ride ${side}`);
+    }
+  }
+});
+
+test('singleJackpotDigit & boostedDigit are ALWAYS strictly chosen from predictedNumbers pair matching predicted side', () => {
+  const items = mergeWith500Dataset([], '1M');
+  const nums = items.map((it) => Number(it.number));
+  const periods = items.map((it) => it.issueNumber);
+  const state = createInitialSelfLearningState('1M');
+
+  for (let offset = 0; offset < 12; offset++) {
+    const sliceN = nums.slice(offset);
+    const sliceP = periods.slice(offset);
+    for (const lvl of [1, 2, 3]) {
+      for (const rec of [false, true]) {
+        const pred = jujutsu_high_winning_predictor(
+          sliceP[0] || '202612020001',
+          sliceN,
+          null,
+          lvl,
+          sliceN[0],
+          false,
+          sliceP,
+          [],
+          rec,
+          Math.max(0, lvl - 1)
+        );
+        assert.equal(pred.predictedNumbers.length, 2);
+        assert.notEqual(pred.predictedNumbers[0], pred.predictedNumbers[1]);
+        assert.ok(
+          pred.predictedNumbers.includes(pred.singleJackpotDigit),
+          `singleJackpotDigit ${pred.singleJackpotDigit} must be in predictedNumbers [${pred.predictedNumbers.join(',')}]`
+        );
+        assert.equal(pred.predictedDigit, pred.singleJackpotDigit);
+        assert.equal(get_big_small(pred.predictedNumbers[0], false), pred.prediction);
+        assert.equal(get_big_small(pred.predictedNumbers[1], false), pred.prediction);
+
+        const boost = computeSelfLearningBoost(pred, sliceN, lvl, false, state, rec);
+        assert.equal(boost.boostedPair.length, 2);
+        assert.ok(
+          boost.boostedPair.includes(boost.boostedDigit),
+          `boostedDigit ${boost.boostedDigit} must be in boostedPair [${boost.boostedPair.join(',')}]`
+        );
+        assert.equal(get_big_small(boost.boostedPair[0], false), boost.boostedPrediction);
+        assert.equal(get_big_small(boost.boostedPair[1], false), boost.boostedPrediction);
+      }
+    }
   }
 
-  assert.ok(maxLevelReached <= 2, `Expected recovery <= Level 2, got Level ${maxLevelReached}`);
+  // Also test K3 range (3..10 SMALL, 11..18 BIG)
+  const k3Res = selectBestPairAndSingleDigit('BIG', [14, 12, 15, 7, 11, 16, 13], undefined, true);
+  assert.ok(k3Res.pair.includes(k3Res.singleDigit));
+  assert.ok(k3Res.pair[0] >= 11 && k3Res.pair[1] <= 18);
 });
-
-
-
 

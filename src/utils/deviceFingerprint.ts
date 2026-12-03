@@ -202,11 +202,11 @@ export async function getDeviceFingerprint(): Promise<{
 
   const canvasHash = getCanvasHardwareHash();
 
-  // Pure hardware signature (cannot be cloned just by copying localStorage to another device)
+  // Pure hardware signature (stable across viewport resize/rotation; cannot be cloned by copying localStorage)
   const pureHwRaw = [
     nav.platform || '',
     nav.language || '',
-    `${scr.width}x${scr.height}x${scr.colorDepth}x${window.devicePixelRatio || 1}`,
+    `cd:${scr.colorDepth || 24}`,
     nav.hardwareConcurrency || 4,
     (nav as any).deviceMemory || 8,
     nav.maxTouchPoints || 0,
@@ -226,7 +226,7 @@ export async function getDeviceFingerprint(): Promise<{
     nav.userAgent || '',
     nav.platform || '',
     nav.language || '',
-    scr.width + 'x' + scr.height + 'x' + scr.colorDepth,
+    `cd:${scr.colorDepth || 24}`,
     nav.hardwareConcurrency || 4,
     (nav as any).deviceMemory || 8,
     glRenderer,

@@ -49,9 +49,10 @@
     "createdAt": 1791979140232,
     "expiresAt": 4945579140000,
     "boundDeviceId": null,
-    "firstActivatedAt": null,
-    "lastSeenAt": null,
-    "isRevoked": false
+    "firstActivatedAt": 1796249533962,
+    "lastSeenAt": 1796249554755,
+    "isRevoked": false,
+    "boundDeviceLabel": "Linux Workstation (Desktop) - Chrome"
   },
   {
     "keyId": "JJS-83AEAEC8",
@@ -105,8 +106,23 @@
     "expiresAt": 4949243290000,
     "boundDeviceId": "DEV-BF2C-D665-A20A-1D8F",
     "firstActivatedAt": 1796041836835,
-    "lastSeenAt": 1796041836835,
+    "lastSeenAt": 1796222783563,
     "isRevoked": false,
     "boundDeviceLabel": "Windows PC (Desktop) - Chrome"
+  },
+  {
+    "keyId": "KLP-08F6C753",
+    "licenseKey": "KHELVPENEL-VIP-7D-08F6C753-6B19D253-58DEF47D-0931A03F06CB98ED",
+    "tier": "VIP",
+    "duration": "7D",
+    "durationSeconds": 604800,
+    "createdAt": 1796249555947,
+    "expiresAt": 1796854355000,
+    "boundDeviceId": "DEV-AAAA-BBBB-CCCC-DDDD",
+    "boundHardwareSig": null,
+    "targetDeviceId": "DEV-AAAA-BBBB-CCCC-DDDD",
+    "firstActivatedAt": null,
+    "lastSeenAt": null,
+    "isRevoked": false
   }
 ]

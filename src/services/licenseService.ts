@@ -42,9 +42,9 @@ export interface VerificationResponse {
 export function normalizeLicenseKey(keyString: string): string {
   return keyString
     .trim()
-    .replace(/^(?:KHELV[\s_-]*PENEL[\s_-]*)+/i, '')
-    .trim()
-    .toUpperCase();
+    .toUpperCase()
+    .replace(/^(?:KHELV[\s_-]*GAME[\s_-]*PENEL[\s_-]*|KHELV[\s_-]*PENEL[\s_-]*|KHELV[\s_-]*)+/i, '')
+    .trim();
 }
 
 /**
