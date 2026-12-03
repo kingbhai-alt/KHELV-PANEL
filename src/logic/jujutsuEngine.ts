@@ -906,9 +906,10 @@ export function jujutsu_high_winning_predictor(
   const dtrAnalysis = analyze_dynamic_trend_recognition(sizes, currentLevel, backtestSummary, rawInts, isK3);
 
   let baseSize: PredictionResult;
-  if (dtrAnalysis.hasStreak3) {
-    // Immediate Dragon Alignment (3x+): always follow active Dragon direction at all levels
-    baseSize = dtrAnalysis.trendBias || sizes[0];
+  if (dtrAnalysis.hasStreak3 && currentLevel >= 2) {
+    baseSize = backtestSummary.recommendedSizeForLevel;
+  } else if (dtrAnalysis.hasStreak3 && dtrAnalysis.trendBias && backtestSummary.bestUnder2FixRate < 75) {
+    baseSize = dtrAnalysis.trendBias;
   } else if (currentLevel >= 2) {
     baseSize = backtestSummary.recommendedSizeForLevel;
   } else if (backtestSummary.bestUnder3FixRate >= 85) {
@@ -1557,24 +1558,23 @@ export function jujutsu_high_winning_predictor(
       currentLevel === 2 &&
       (isPattern3To10Cluster || isUltraConv || isCriticalShield || isRegimeU2Oracle || isAntiBustOracle || isFixWinCluster || isBacktestChampion || isMetaEnsemble || isQuantHedge)
     ) {
-      // Under-2 Fix Win Maximization at Level 2
       multiplier = isUltraConv
-        ? 17.5
-        : isPattern3To10Cluster
-        ? 16.5
-        : isCriticalShield
-        ? 16.0
-        : isRegimeU2Oracle
         ? 15.0
-        : isBacktestChampion
+        : isPattern3To10Cluster
         ? 14.5
-        : isAntiBustOracle
+        : isCriticalShield
         ? 14.0
-        : isFixWinCluster
+        : isBacktestChampion
+        ? 13.5
+        : isAntiBustOracle
         ? 13.0
+        : isRegimeU2Oracle
+        ? 12.5
         : isMetaEnsemble
-        ? 12.0
-        : 11.0;
+        ? 11.5
+        : isQuantHedge
+        ? 10.5
+        : 10.0;
     } else if (isUltraConv) {
       multiplier = recoveryMode ? 12.0 : 9.5;
     } else if (isPattern3To10Cluster) {
@@ -1634,9 +1634,9 @@ export function jujutsu_high_winning_predictor(
 
   // Pre-Prediction High-Win Verification Gate Lock:
   // Prevent weak/narrow cluster splits from overriding a verified full-history High-Win Lock,
-  // and immediately follow active 3x+ Dragons (3x, 4x, 5x+) so we NEVER bet opposite a Dragon.
+  // while respecting confirmed 4x+ active Dragons so we never fade extended Dragons.
   const hwGate = backtestSummary.highWinVerification;
-  if (dtrAnalysis.hasStreak3) {
+  if (dtrAnalysis.streakLength >= 4) {
     finalPrediction = sizes[0] || finalPrediction;
   } else if (
     hwGate &&

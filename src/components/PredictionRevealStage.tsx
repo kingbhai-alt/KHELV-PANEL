@@ -246,24 +246,29 @@ export const PredictionRevealStage: React.FC<PredictionRevealStageProps> = ({
               </div>
             </div>
 
-            {/* Concise Verification Footer (Full Audit & Engine Details live in Tab 2) */}
+            {/* Backtest Verification Strip */}
             {backtestSummary && (
-              <div className="mt-3 pt-2.5 border-t-2 border-dashed border-[#111318]/15 flex flex-wrap items-center justify-between gap-2 font-mono text-[10px] tabular-nums text-[#111318]">
-                <div className="flex items-center gap-2 flex-wrap font-bold">
+              <div className="mt-3 space-y-2 font-mono text-[10px] tabular-nums">
+                <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[#FAF8F2] border-2 border-[#111318] text-[#111318] font-bold">
                   <span>
-                    Pool <strong className="font-black">{backtestSummary.datasetSize} Rds</strong>
+                    Pool: <strong className="font-black">{backtestSummary.datasetSize} Rds</strong>
                   </span>
-                  <span aria-hidden="true">·</span>
-                  <span className="text-[#15803D] font-black">
-                    U2 {backtestSummary.bestUnder2FixRate}%
+                  <span className="px-1.5 py-0.5 rounded bg-[#DCFCE7] border border-[#111318]">
+                    U2: <strong>{backtestSummary.bestUnder2FixRate}%</strong>
                   </span>
-                  <span aria-hidden="true">·</span>
-                  <span className="text-[#0369A1] font-black">
-                    U3 {backtestSummary.bestUnder3FixRate}%
+                  <span className="px-1.5 py-0.5 rounded bg-[#DCFCE7] border border-[#111318]">
+                    U3: <strong>{backtestSummary.bestUnder3FixRate}%</strong>
+                  </span>
+                  <span className="px-1.5 py-0.5 rounded bg-[#E0F2FE] border border-[#111318]">
+                    U5: <strong>{backtestSummary.bestUnder5FixRate}%</strong>
+                  </span>
+                  <span className="px-1.5 py-0.5 rounded bg-[#FEF3C7] border border-[#111318]">
+                    L1: <strong>{backtestSummary.bestLevel1Accuracy}%</strong>
                   </span>
                 </div>
-                <span
-                  className={`px-2 py-0.5 rounded-full border border-[#111318] font-black text-[9px] whitespace-nowrap ${
+
+                <div
+                  className={`px-3 py-2 rounded-xl border-2 border-[#111318] flex items-center justify-between gap-2 text-[#111318] ${
                     backtestSummary.entrySignal === 'SURESHOT_LOCK'
                       ? 'bg-[#DCFCE7]'
                       : backtestSummary.entrySignal === 'STRONG_ENTRY'
@@ -271,13 +276,87 @@ export const PredictionRevealStage: React.FC<PredictionRevealStageProps> = ({
                       : 'bg-[#FEF3C7]'
                   }`}
                 >
-                  {backtestSummary.entrySignal === 'SURESHOT_LOCK'
-                    ? 'SURESHOT LOCK'
-                    : backtestSummary.entrySignal === 'STRONG_ENTRY'
-                    ? 'STRONG ENTRY'
-                    : 'SPLIT WINDOW'}{' '}
-                  · {backtestSummary.executionTimeMs}ms
-                </span>
+                  <span className="font-black truncate">
+                    {backtestSummary.entrySignal === 'SURESHOT_LOCK'
+                      ? 'SURESHOT LOCK'
+                      : backtestSummary.entrySignal === 'STRONG_ENTRY'
+                      ? 'STRONG ENTRY'
+                      : 'SPLIT WINDOW'}
+                    <span className="font-semibold ml-1.5">· {backtestSummary.entryReason}</span>
+                  </span>
+                  <span className="shrink-0 font-black px-1.5 py-0.5 rounded bg-white border border-[#111318]">
+                    {backtestSummary.executionTimeMs}ms
+                  </span>
+                </div>
+
+                {backtestSummary.patternMatrix3To10 && (
+                  <div className="px-3 py-2 rounded-xl bg-[#F3E8FF] border-2 border-[#111318] flex flex-wrap items-center justify-between gap-2 text-[10px] text-[#111318]">
+                    <span>
+                      Matrix 3–10 ({backtestSummary.patternMatrix3To10.totalCatalogTransitions} Combos):{' '}
+                      <strong className="font-black">
+                        L{backtestSummary.patternMatrix3To10.dominantLength} · {backtestSummary.patternMatrix3To10.archetypeTag}
+                      </strong>
+                    </span>
+                    <span className="font-black px-2 py-0.5 rounded-full bg-white border border-[#111318]">
+                      M-U2 {backtestSummary.patternMatrix3To10.estimatedU2FixRate}% · M-U3 {backtestSummary.patternMatrix3To10.estimatedU3FixRate}%
+                    </span>
+                  </div>
+                )}
+
+                {backtestSummary.highWinVerification && (
+                  <div
+                    data-testid="high-win-audit-strip"
+                    className="px-3 py-2 rounded-xl bg-[#DCFCE7] border-2 border-[#111318] flex flex-wrap items-center justify-between gap-2 text-[10px] text-[#111318]"
+                  >
+                    <span>
+                      Full Scan:{' '}
+                      <strong className="font-black">
+                        {backtestSummary.highWinVerification.fullHistoryRoundsAnalyzed} Rds
+                      </strong>{' '}
+                      ·{' '}
+                      <strong className="font-black">
+                        {backtestSummary.highWinVerification.qualifiedStrategiesCount}/
+                        {backtestSummary.highWinVerification.strategiesEvaluated} Qualified
+                      </strong>
+                      {backtestSummary.highWinVerification.prunedStrategiesCount > 0 && (
+                        <span className="font-semibold">
+                          {' '}
+                          ({backtestSummary.highWinVerification.prunedStrategiesCount} Pruned)
+                        </span>
+                      )}
+                    </span>
+                    <span className="font-black px-2 py-0.5 rounded-full bg-white border border-[#111318]">
+                      {backtestSummary.highWinVerification.verifiedTier === 'HIGH_WIN_LOCK'
+                        ? 'HIGH-WIN LOCK'
+                        : backtestSummary.highWinVerification.verifiedTier === 'VERIFIED_EDGE'
+                        ? 'VERIFIED EDGE'
+                        : 'CONSERVATIVE GUARD'}{' '}
+                      · {backtestSummary.highWinVerification.highWinConsensusPct}%
+                    </span>
+                  </div>
+                )}
+
+                {rule && (
+                  <div className="flex flex-wrap items-center gap-1.5 px-2 py-1 text-[10px] text-[#111318]/80 font-bold">
+                    <span className="shrink-0">Engine:</span>
+                    <span className="text-[#111318] truncate">{rule}</span>
+                    {rule.includes('DTR:') && (
+                      <span className="shrink-0 px-1.5 py-0.5 rounded bg-[#D8B4FE] border border-[#111318] text-[#111318] font-black text-[9px] font-mono">
+                        DTR ACTIVE
+                      </span>
+                    )}
+                    {rule.includes('QD:') && (
+                      <span className="shrink-0 px-1.5 py-0.5 rounded bg-[#38BDF8] border border-[#111318] text-[#111318] font-black text-[9px] font-mono">
+                        QUANTUM DRIFT
+                      </span>
+                    )}
+                    {(recoveryMode || rule.includes('RECOVERY MODE')) && (
+                      <span className="shrink-0 px-1.5 py-0.5 rounded bg-[#FF7597] border border-[#111318] text-[#111318] font-black text-[9px] font-mono">
+                        RECOVERY SHIFT
+                      </span>
+                    )}
+                  </div>
+                )}
               </div>
             )}
           </motion.div>

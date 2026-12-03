@@ -315,23 +315,22 @@ export function computeSelfLearningBoost(
         if (p.v === 'BIG') bW += p.w;
         else sW += p.w;
       }
-      // Active Dragon Lock (3x+) at L1: always ride active Dragons instead of betting opposite
+      if (state.bigAccEMA < 0.43 && smallRatio35 > 0.55) sW += 0.45;
+      if (state.smallAccEMA < 0.43 && bigRatio35 > 0.55) bW += 0.45;
+      // Respect active Dragon (3x+) cleanly at L1 so we ride Dragons instead of fighting them
       if (patternFeatures.streakLength >= 3) {
-        boostedPrediction = patternFeatures.streakSide;
-      } else {
-        if (state.bigAccEMA < 0.43 && smallRatio35 > 0.55) sW += 0.45;
-        if (state.smallAccEMA < 0.43 && bigRatio35 > 0.55) bW += 0.45;
-        if (recoveryMode && matrix3To10) {
-          if (matrix3To10.recoveryShiftSize === 'BIG') bW += 1.15;
-          else sW += 1.15;
-        }
-        boostedPrediction = bW >= sW ? 'BIG' : 'SMALL';
+        const drgBonus = patternFeatures.streakLength >= 4 ? 1.85 : 1.05;
+        if (patternFeatures.streakSide === 'BIG') bW += drgBonus;
+        else sW += drgBonus;
+      }
+      if (recoveryMode && matrix3To10) {
+        if (matrix3To10.recoveryShiftSize === 'BIG') bW += 1.15;
+        else sW += 1.15;
       }
 
+      boostedPrediction = bW >= sW ? 'BIG' : 'SMALL';
       boostReason = isConservative
         ? `[CONSERVATIVE SHIELD] High-Confidence Lock -> ${boostedPrediction} (${basePred.trendPattern?.pattern || patternFeatures.regime})`
-        : patternFeatures.streakLength >= 3
-        ? `Dragon Ride Lock (${patternFeatures.streakLength}x ${patternFeatures.streakSide}) · Under-2 Fix Aligned`
         : recoveryMode
         ? `[RECOVERY MODE] Aggressive Pattern Shift -> ${boostedPrediction} (3-10 Matrix L${matrix3To10?.dominantLength ?? 4} + ${patternFeatures.regime})`
         : hwGate
@@ -448,21 +447,18 @@ export function computeSelfLearningBoost(
       if (recBigRatio >= 0.56) bScore += 0.45;
       else if (recBigRatio <= 0.44) sScore += 0.45;
 
-      // Active Dragon Guard (3x+) at L2 (all games including K3): never fight active Dragons!
-      // Also guard emerging 2x streaks at L2 so we lock Under-2 Fix Wins with the trend.
-      if (patternFeatures.streakLength >= 3) {
-        boostedPrediction = patternFeatures.streakSide;
-        boostReason = `${recoveryMode ? '[RECOVERY MODE] ' : ''}L2 Under-2 Fix Dragon Ride Lock (${patternFeatures.streakLength}x ${patternFeatures.streakSide})`;
+      // Active Dragon Guard (3x+) at L2: never fight active Dragons!
+      if (!isK3 && patternFeatures.streakLength >= 3) {
+        const dGuard = patternFeatures.streakLength >= 4 ? 0.95 : 0.75;
+        if (patternFeatures.streakSide === 'BIG') bScore += dGuard;
+        else sScore += dGuard;
+        boostReason = `${recoveryMode ? '[RECOVERY MODE] ' : ''}L2 Under-2 Fix Lock (${patternFeatures.streakLength}x ${patternFeatures.streakSide} Dragon Guard)`;
       } else {
-        if (patternFeatures.streakLength === 2) {
-          if (patternFeatures.streakSide === 'BIG') bScore += 0.85;
-          else sScore += 0.85;
-        }
-        boostedPrediction = bScore > sScore ? 'BIG' : 'SMALL';
         boostReason = recoveryMode
           ? `[RECOVERY MODE] L2 Pattern Shift Lock (3-10 Matrix ${matrix3To10?.estimatedU2FixRate ?? 82}% U2 + Anti-Trap Shield)`
           : `L2 Under-2 Fix Target (3-10 Matrix ${matrix3To10?.estimatedU2FixRate ?? 82}% + Shield ${criticalShieldStrat?.under2FixRate ?? 79}%)`;
       }
+      boostedPrediction = bScore > sScore ? 'BIG' : 'SMALL';
     } else {
       // L3-L5 Under-Level Titanium Shield: Anchor decisively on Ultra Convergence + Top U3 Performers + Active Dragon Guard
       const oracleVoteL3 = ultraStrat?.nextL3Vote || oracleStrat?.nextL3Vote || basePred.prediction;
@@ -496,17 +492,17 @@ export function computeSelfLearningBoost(
         if (matrix3To10.recoveryShiftSize === 'BIG') bScore += 0.75;
         else sScore += 0.75;
       }
-      // Active Dragon Guard (3x+) & Recent 50-Round Drift Stabilization at L3-L5
+      // Active Dragon Guard (3x+) & Recent 50-Round Drift Stabilization at L3
+      if (!isK3 && patternFeatures.streakLength >= 3) {
+        const d3Guard = patternFeatures.streakLength >= 4 ? 1.15 : 0.85;
+        if (patternFeatures.streakSide === 'BIG') bScore += d3Guard;
+        else sScore += d3Guard;
+      }
       const rec50Big = patternFeatures.recent50BigPct / 100;
       if (rec50Big >= 0.56) bScore += 0.65;
       else if (rec50Big <= 0.44) sScore += 0.65;
 
-      boostedPrediction =
-        patternFeatures.streakLength >= 3
-          ? patternFeatures.streakSide
-          : bScore > sScore
-          ? 'BIG'
-          : 'SMALL';
+      boostedPrediction = bScore > sScore ? 'BIG' : 'SMALL';
       boostReason = isConservative
         ? `[CONSERVATIVE SHIELD] L${lvl} Capital Guard Lock (${basePred.trendPattern?.pattern || patternFeatures.regime})`
         : recoveryMode

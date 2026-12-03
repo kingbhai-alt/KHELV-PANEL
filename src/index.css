@@ -205,14 +205,8 @@
   80% { transform: translate3d(2px, 0, 0) scale(1); }
 }
 @keyframes pulseSoft {
-  0%, 100% {
-    opacity: 0.93;
-    filter: drop-shadow(0 0 4px rgba(248, 206, 59, 0.22));
-  }
-  50% {
-    opacity: 1;
-    filter: drop-shadow(0 0 18px rgba(248, 206, 59, 0.65)) drop-shadow(0 0 6px rgba(56, 189, 248, 0.42));
-  }
+  0%, 100% { opacity: 0.65; }
+  50% { opacity: 1; }
 }
 
 .animate-spin-slow {
