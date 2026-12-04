@@ -95,38 +95,28 @@ export const PredictionDecoderOverlay: React.FC<PredictionDecoderOverlayProps> =
     setTickFrame(0);
 
     const startTime = performance.now();
-    let rafId = 0;
     let completed = false;
 
-    const rafLoop = (now: number) => {
-      const elapsed = now - startTime;
+    const tickInterval = setInterval(() => {
+      const elapsed = performance.now() - startTime;
       const ratio = Math.min(1, elapsed / durationMs);
       setProgressPct(ratio * 100);
       setRemainingSec(Math.max(0, (durationMs - elapsed) / 1000));
-
-      if (ratio >= 1 && !completed) {
-        completed = true;
-        onCompleteRef.current();
-        return;
-      }
-      rafId = requestAnimationFrame(rafLoop);
-    };
-
-    rafId = requestAnimationFrame(rafLoop);
-
-    const scrambleTimer = setInterval(() => {
-      const elapsed = performance.now() - startTime;
-      const ratio = Math.min(1, elapsed / durationMs);
       setTickFrame((f) => f + 1);
       setScrambleSize(['BIG', 'SMALL', 'HASH', 'SYNC'][Math.floor(Math.random() * 4)]);
       setScrambleDigit(isK3 ? 3 + Math.floor(Math.random() * 16) : Math.floor(Math.random() * 10));
       setDecodedHeader(scrambleString('QUANTUM BACKTEST DECODER', ratio * 1.15));
       setDecodedSubline(scrambleString('34 ALGOS · 20 CLUSTERS · U2/U3 SHIELD', ratio * 1.05));
-    }, 65);
+
+      if (ratio >= 1 && !completed) {
+        completed = true;
+        clearInterval(tickInterval);
+        onCompleteRef.current();
+      }
+    }, 95);
 
     return () => {
-      cancelAnimationFrame(rafId);
-      clearInterval(scrambleTimer);
+      clearInterval(tickInterval);
     };
   }, [isOpen, period, durationMs, isK3]);
 
@@ -160,15 +150,14 @@ export const PredictionDecoderOverlay: React.FC<PredictionDecoderOverlayProps> =
           data-testid="prediction-decoder-overlay"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
-          exit={{ opacity: 0, transition: { duration: 0.22, ease: [0.16, 1, 0.3, 1] } }}
-          className="fixed inset-0 z-[720] flex items-center justify-center p-3 sm:p-6 bg-[#111318]/65 backdrop-blur-sm select-none"
+          exit={{ opacity: 0, transition: { duration: 0.18, ease: [0.16, 1, 0.3, 1] } }}
+          className="fixed inset-0 z-[720] flex items-center justify-center p-3 sm:p-6 bg-[#111318]/75 select-none"
         >
           <motion.div
-            layout
-            initial={{ opacity: 0, scale: 0.92, y: 18 }}
+            initial={{ opacity: 0, scale: 0.94, y: 14 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.96, y: -10 }}
-            transition={{ type: 'spring', stiffness: 320, damping: 28 }}
+            exit={{ opacity: 0, scale: 0.96, y: -8 }}
+            transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
             className="relative w-full max-w-xl rounded-[26px] bg-white border-2 border-[#111318] shadow-[6px_6px_0px_#111318] p-4 sm:p-6 text-[#111318] overflow-hidden"
           >
             {/* Top Yellow Header Strip */}
@@ -205,10 +194,7 @@ export const PredictionDecoderOverlay: React.FC<PredictionDecoderOverlayProps> =
 
             {/* Scrambling Prediction Matrix Dual Preview */}
             <div className="relative grid grid-cols-2 gap-3 mb-4">
-              <motion.div
-                layout
-                className="rounded-2xl bg-[#E0F2FE] border-2 border-[#111318] shadow-[3px_3px_0px_#111318] p-3.5 text-center"
-              >
+              <div className="rounded-2xl bg-[#E0F2FE] border-2 border-[#111318] shadow-[3px_3px_0px_#111318] p-3.5 text-center">
                 <div className="text-[10px] font-mono font-black text-[#111318] uppercase tracking-wider">
                   TARGET SIZE STREAM
                 </div>
@@ -218,12 +204,9 @@ export const PredictionDecoderOverlay: React.FC<PredictionDecoderOverlayProps> =
                 <div className="inline-block px-2 py-0.5 rounded-full bg-white border border-[#111318] text-[10px] font-mono font-bold text-[#111318]">
                   {datasetSize || 2697} Rds Backtested
                 </div>
-              </motion.div>
+              </div>
 
-              <motion.div
-                layout
-                className="rounded-2xl bg-[#111318] border-2 border-[#111318] shadow-[3px_3px_0px_#111318] p-3.5 text-center text-[#FAF8F2]"
-              >
+              <div className="rounded-2xl bg-[#111318] border-2 border-[#111318] shadow-[3px_3px_0px_#111318] p-3.5 text-center text-[#FAF8F2]">
                 <div className="text-[10px] font-mono font-black text-[#F8CE3B] uppercase tracking-wider">
                   9X DIGIT CONVERGENCE
                 </div>
@@ -233,13 +216,13 @@ export const PredictionDecoderOverlay: React.FC<PredictionDecoderOverlayProps> =
                 <div className="text-[10px] font-mono font-bold text-[#FAF8F2]/90">
                   U2: {bestUnder2Rate}% · U3: {bestUnder3Rate}% · U5: {bestUnder5Rate}%
                 </div>
-              </motion.div>
+              </div>
             </div>
 
             {/* Real-Time Progress Sweep */}
             <div className="w-full h-3.5 rounded-full bg-[#FAF8F2] border-2 border-[#111318] overflow-hidden p-0.5 mb-4">
               <div
-                className="h-full w-full origin-left rounded-full bg-[#4ADE80] border border-[#111318] transition-transform duration-75"
+                className="h-full w-full origin-left rounded-full bg-[#4ADE80] border border-[#111318] transition-transform duration-100"
                 style={{ transform: `scaleX(${Math.max(0.04, Math.min(1, progressPct / 100))})` }}
               />
             </div>
@@ -261,9 +244,8 @@ export const PredictionDecoderOverlay: React.FC<PredictionDecoderOverlayProps> =
                   : 'QUEUED';
 
                 return (
-                  <motion.div
+                  <div
                     key={stage.code}
-                    layout
                     className={`flex items-center justify-between gap-2 px-3 py-2 rounded-xl border-2 border-[#111318] transition-colors ${
                       isDone
                         ? 'bg-[#DCFCE7] text-[#111318]'
@@ -282,7 +264,7 @@ export const PredictionDecoderOverlay: React.FC<PredictionDecoderOverlayProps> =
                       {isDone ? '✓ ' : isActive ? '› ' : ''}
                       {shownRight}
                     </span>
-                  </motion.div>
+                  </div>
                 );
               })}
             </div>

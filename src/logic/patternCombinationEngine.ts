@@ -310,17 +310,10 @@ export function evaluateLength3To10PatternMatrix(
   if (recoveryMode || currentLevel >= 2) {
     // Empirical Pattern & Trend Recovery Shift (respects active Dragons, 1-Cut Snap, Mirror-5, and ZigZag):
     if (streakLen >= 3) {
-      // Ride active Dragons (3x+) cleanly unless deep 6..10 empirical combinations overwhelmingly reverse
-      const deepMatch = matchedByLength.filter((m) => m.length >= 6 && m.totalCount >= 3);
-      const deepOpp = deepMatch.filter((m) => m.recommendedSide !== s0 && m.edgeStrength >= 25).length;
-      if (deepOpp >= 4) {
-        if (s0 === 'BIG') recSmallScore += 1.5;
-        else recBigScore += 1.5;
-      } else {
-        const dBoost = streakLen >= 5 ? 2.1 : streakLen === 4 ? 1.8 : 1.55;
-        if (s0 === 'BIG') recBigScore += dBoost;
-        else recSmallScore += dBoost;
-      }
+      // Ride active Dragons (3x+) cleanly with s0 so Matrix never bets opposite to an active Dragon
+      const dBoost = streakLen >= 5 ? 2.6 : streakLen === 4 ? 2.2 : 1.85;
+      if (s0 === 'BIG') recBigScore += dBoost;
+      else recSmallScore += dBoost;
     } else if (isOneCut) {
       // 1-Cut after 3+ streak (B-A-A-A) empirically snaps back to prior side s1 (55.2%)
       if (s1 === 'BIG') recBigScore += 1.55;

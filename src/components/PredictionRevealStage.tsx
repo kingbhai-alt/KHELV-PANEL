@@ -21,6 +21,8 @@ interface PredictionRevealStageProps {
   recoveryMode?: boolean;
   trendPattern?: PredictorTrendPatternResult;
   conservativeMode?: boolean;
+  showDetailedTelemetry?: boolean;
+  activeAiModelLabel?: string;
 }
 
 export const PredictionRevealStage: React.FC<PredictionRevealStageProps> = ({
@@ -39,6 +41,8 @@ export const PredictionRevealStage: React.FC<PredictionRevealStageProps> = ({
   recoveryMode = false,
   trendPattern,
   conservativeMode = false,
+  showDetailedTelemetry = true,
+  activeAiModelLabel,
 }) => {
   const isMasked = isDecodingOverlayActive || prediction === '---';
   const mult =
@@ -54,8 +58,7 @@ export const PredictionRevealStage: React.FC<PredictionRevealStageProps> = ({
   const recommendedStake = Math.round(baseStake * mult);
 
   return (
-    <motion.div
-      layout
+    <div
       data-testid="prediction-hero-card"
       className="relative rounded-[24px] bg-white border-2 border-[#111318] shadow-[5px_5px_0px_#111318] p-3.5 sm:p-4 overflow-hidden text-[#111318]"
     >
@@ -101,7 +104,7 @@ export const PredictionRevealStage: React.FC<PredictionRevealStageProps> = ({
 
         <div className="flex flex-wrap items-center gap-1.5 min-w-0">
           <span className="px-2.5 py-0.5 rounded-full bg-[#111318] text-[#F8CE3B] font-mono text-[10px] font-black whitespace-nowrap shrink-0">
-            {isK3 ? 'K3 LIVE' : isTrx ? 'TRX LIVE' : '34-ALGO ORACLE'}
+            {activeAiModelLabel || (isK3 ? 'K3 LIVE' : isTrx ? 'TRX LIVE' : '34-ALGO ORACLE')}
           </span>
           {(recoveryMode || backtestSummary?.recoveryModeActive || rule?.includes('RECOVERY MODE')) && (
             <span
@@ -175,12 +178,11 @@ export const PredictionRevealStage: React.FC<PredictionRevealStageProps> = ({
         ) : (
           <motion.div
             key={`revealed-${period}-${prediction}-${singleDigit}`}
-            layout
             data-testid="prediction-revealed-stage"
             initial={{ opacity: 0, y: 10, scale: 0.96 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -8 }}
-            transition={{ type: 'spring', stiffness: 360, damping: 26 }}
+            transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
           >
             <div className="grid grid-cols-2 gap-2.5">
               {/* Panel 1: BIG (Golden Yellow) / SMALL (Sky Cyan) + 3D Pair */}
@@ -246,8 +248,34 @@ export const PredictionRevealStage: React.FC<PredictionRevealStageProps> = ({
               </div>
             </div>
 
-            {/* Backtest Verification Strip */}
-            {backtestSummary && (
+            {/* Concise Tab 1 Summary Strip vs Full Detailed Telemetry */}
+            {backtestSummary && !showDetailedTelemetry && (
+              <div className="mt-3 px-3 py-2 rounded-xl bg-[#FAF8F2] border-2 border-[#111318] flex flex-wrap items-center justify-between gap-2 font-mono text-[10px] tabular-nums text-[#111318]">
+                <span className="font-bold">
+                  Pool <strong className="font-black">{backtestSummary.datasetSize} Rds</strong>
+                </span>
+                <span className="px-2 py-0.5 rounded-full bg-[#DCFCE7] border border-[#111318] font-black">
+                  U2 Fix {backtestSummary.bestUnder2FixRate}%
+                </span>
+                <span
+                  className={`px-2 py-0.5 rounded-full border border-[#111318] font-black ${
+                    backtestSummary.entrySignal === 'SURESHOT_LOCK'
+                      ? 'bg-[#4ADE80]'
+                      : backtestSummary.entrySignal === 'STRONG_ENTRY'
+                      ? 'bg-[#38BDF8]'
+                      : 'bg-[#F8CE3B]'
+                  }`}
+                >
+                  {backtestSummary.entrySignal === 'SURESHOT_LOCK'
+                    ? 'SURESHOT LOCK'
+                    : backtestSummary.entrySignal === 'STRONG_ENTRY'
+                    ? 'STRONG ENTRY'
+                    : 'SPLIT WINDOW'}
+                </span>
+              </div>
+            )}
+
+            {backtestSummary && showDetailedTelemetry && (
               <div className="mt-3 space-y-2 font-mono text-[10px] tabular-nums">
                 <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[#FAF8F2] border-2 border-[#111318] text-[#111318] font-bold">
                   <span>
@@ -362,6 +390,6 @@ export const PredictionRevealStage: React.FC<PredictionRevealStageProps> = ({
           </motion.div>
         )}
       </AnimatePresence>
-    </motion.div>
+    </div>
   );
 };

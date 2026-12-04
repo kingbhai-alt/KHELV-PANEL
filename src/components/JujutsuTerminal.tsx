@@ -24,13 +24,14 @@ import {
 } from '../logic/jujutsuEngine';
 import { BacktestSummary } from '../logic/backtestEngine';
 import { BrandLogo } from './BrandLogo';
-import { GeminiLiveInsight } from '../services/aiService';
+import { GeminiLiveInsight, ServerAiStatus } from '../services/aiService';
 import { SelfLearningState } from '../logic/aiSelfLearningEngine';
 import { PredictionRevealStage } from './PredictionRevealStage';
 import { PatternMomentumWidget } from './PatternMomentumWidget';
 import { MarketVolatilityHeatmap } from './MarketVolatilityHeatmap';
 import { CelebrationPopup } from './CelebrationPopup';
 import { GameBall3D } from './GameBall3D';
+import { SidebarControlRail } from './SidebarControlRail';
 import { getMuted, getVoiceEnabled, toggleMute, toggleVoice, sfx } from '../utils/audio';
 
 interface JujutsuTerminalProps {
@@ -69,7 +70,10 @@ interface JujutsuTerminalProps {
   geminiInsight?: GeminiLiveInsight | null;
   isGeminiLoading?: boolean;
   selfLearningState?: SelfLearningState | null;
+  serverAiStatus?: ServerAiStatus | null;
+  isTrainingAi?: boolean;
   onAskGeminiNow?: () => void;
+  onDeepTrainAi?: () => void;
   celebrationResult?: HistoryLogRow | null;
   onDismissCelebration?: () => void;
   recoveryMode?: boolean;
@@ -99,7 +103,10 @@ export const JujutsuTerminal: React.FC<JujutsuTerminalProps> = ({
   geminiInsight = null,
   isGeminiLoading = false,
   selfLearningState = null,
+  serverAiStatus = null,
+  isTrainingAi = false,
   onAskGeminiNow,
+  onDeepTrainAi,
   celebrationResult = null,
   onDismissCelebration,
   recoveryMode = false,
@@ -110,6 +117,7 @@ export const JujutsuTerminal: React.FC<JujutsuTerminalProps> = ({
 
   const [activeTab, setActiveTab] = useState<'hack' | 'pattern' | 'my'>('hack');
   const [historyViewTab, setHistoryViewTab] = useState<'AI_LOG' | 'DRAWS'>('AI_LOG');
+  const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const [showKeyModal, setShowKeyModal] = useState(false);
   const [showModeDropdown, setShowModeDropdown] = useState(false);
   const [remainingTimeStr, setRemainingTimeStr] = useState('');
@@ -329,11 +337,54 @@ export const JujutsuTerminal: React.FC<JujutsuTerminalProps> = ({
     Math.max(0, Math.round(((totalRoundSeconds - remainingSeconds) / Math.max(1, totalRoundSeconds)) * 100))
   );
 
-  // Milestone progress without cap (10W -> 25W -> 50W -> 100W+)
-  const milestoneTargets = [10, 25, 50, 100];
+  const isNvidiaVerifiedLive =
+    geminiInsight?.provider === 'NVIDIA_NIM' ||
+    (Boolean(serverAiStatus?.nvidiaConfigured) &&
+      (serverAiStatus?.nvidiaCallsSucceeded ?? 0) > 0 &&
+      !serverAiStatus?.nvidiaLastError);
+  const isGeminiVerifiedLive =
+    (geminiInsight?.provider === 'GEMINI' && geminiInsight.ok) ||
+    (Boolean(serverAiStatus?.geminiConfigured) &&
+      (serverAiStatus?.geminiCallsSucceeded ?? 0) > 0 &&
+      !serverAiStatus?.geminiLastError);
+  const isGpt61VerifiedLive =
+    geminiInsight?.provider === 'XINGCHI_GPT61_SOL' ||
+    (Boolean(serverAiStatus?.gpt61Configured) &&
+      (serverAiStatus?.gpt61CallsSucceeded ?? 0) > 0 &&
+      !serverAiStatus?.gpt61LastError);
+  const activeCommanderTag = isNvidiaVerifiedLive
+    ? 'NVIDIA NIM + 34-ALGO'
+    : isGeminiVerifiedLive
+    ? 'GEMINI-4 FREE + 34-ALGO'
+    : serverAiStatus?.nvidiaConfigured
+    ? 'NVIDIA ARMED · 34-ALGO'
+    : serverAiStatus?.geminiConfigured
+    ? 'GEMINI-4 READY · 34-ALGO'
+    : isGpt61VerifiedLive
+    ? 'GPT-6.1-SOL + 34-ALGO'
+    : '34-ALGO ORACLE';
+
+  const activeBreadcrumbLabel =
+    activeTab === 'hack'
+      ? 'Command Desk'
+      : activeTab === 'pattern'
+      ? 'Pattern & AI Lab'
+      : 'System & AI Memory';
+
+  const handleToggleRecovery = onToggleRecoveryMode
+    ? () => {
+        sfx.click();
+        onToggleRecoveryMode();
+      }
+    : undefined;
+
+  const handleToggleSignalMode = () => {
+    sfx.click();
+    setSignalMode((prev) => (prev === 'UNLIMITED' ? 'SURESHOT_FILTER' : 'UNLIMITED'));
+  };
 
   return (
-    <div className="w-full max-w-md lg:max-w-6xl mx-auto min-h-[100dvh] flex flex-col text-[#111318] select-none pb-20 lg:pb-8">
+    <div className="w-full max-w-[1440px] mx-auto min-h-[100dvh] lg:grid lg:grid-cols-[292px_minmax(0,1fr)] text-[#111318] select-none pb-20 lg:pb-0">
       {/* OUTCOME OVERLAY */}
       <CelebrationPopup
         result={selectedHistoryPopup || celebrationResult}
@@ -343,246 +394,246 @@ export const JujutsuTerminal: React.FC<JujutsuTerminalProps> = ({
       />
 
       {/* =========================================================================
-          TOP COMMAND NAVIGATION & STATUS BAR (NEO-BRUTALIST CREAM / GOLD HEADER)
+          PERMANENT PERSISTENT DESKTOP SIDEBAR (HIGH-LEVEL STATUS & AI TRAINING)
          ========================================================================= */}
-      <header className="sticky top-0 z-40 bg-[#FAF8F2]/95 backdrop-blur-sm border-b-2 border-[#111318] px-3 sm:px-5 py-2">
-        <div className="flex items-center justify-between gap-2">
-          {/* Brand + Live Status */}
-          <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
-            <div className="w-9 h-9 rounded-full border-2 border-[#111318] bg-[#111318] overflow-hidden shrink-0 shadow-[2px_2px_0px_#111318]">
-              <BrandLogo alt="KHELV GAME PENEL" className="w-full h-full rounded-full" />
-            </div>
-            <div className="min-w-0">
-              <div className="flex items-center gap-1.5">
-                <h1 className="font-display font-black tracking-tight text-xs sm:text-sm text-[#111318] truncate whitespace-nowrap uppercase">
-                  KHELV GAME PENEL
-                </h1>
-                <span className="hidden sm:inline-flex text-[9px] px-2 py-0.5 rounded-full bg-[#4ADE80] text-[#111318] font-mono font-black border border-[#111318] whitespace-nowrap">
-                  UNLIMITED
-                </span>
-              </div>
-              <div className="flex items-center gap-1.5 text-[10px] font-mono text-[#111318] tabular-nums whitespace-nowrap truncate">
-                <span className="inline-flex items-center gap-1 font-black shrink-0">
-                  <span className="w-2 h-2 rounded-full bg-[#4ADE80] border border-[#111318]" />
-                  <span className="sm:hidden">{isApiLive ? 'LIVE' : 'SYNC'}</span>
-                  <span className="hidden sm:inline">{isApiLive ? 'LIVE SYNC' : 'BUFFER SYNC'}</span>
-                </span>
-                <span>·</span>
-                <span className="font-black">#{currentPrediction.period?.slice(-6) || '------'}</span>
-                <span>·</span>
-                <span className="px-1.5 py-0.2 rounded bg-[#F8CE3B] border border-[#111318] font-black">
-                  {formatTimer(remainingSeconds)}
-                </span>
-              </div>
-            </div>
-          </div>
-
-          {/* Desktop Navigation Tabs */}
-          <nav className="hidden lg:flex items-center gap-1.5 bg-white p-1 rounded-full border-2 border-[#111318] shadow-[2px_2px_0px_#111318]">
-            <button
-              type="button"
-              data-testid="tab-command-desk"
-              onClick={() => setActiveTab('hack')}
-              className={`px-3.5 py-1.5 rounded-full text-xs font-black transition-all cursor-pointer ${
-                activeTab === 'hack'
-                  ? 'bg-[#F8CE3B] text-[#111318] border-2 border-[#111318]'
-                  : 'text-[#111318]/75 hover:text-[#111318]'
-              }`}
-            >
-              Command Desk
-            </button>
-            <button
-              type="button"
-              data-testid="tab-pattern-lab"
-              onClick={() => setActiveTab('pattern')}
-              className={`px-3.5 py-1.5 rounded-full text-xs font-black transition-all cursor-pointer ${
-                activeTab === 'pattern'
-                  ? 'bg-[#38BDF8] text-[#111318] border-2 border-[#111318]'
-                  : 'text-[#111318]/75 hover:text-[#111318]'
-              }`}
-            >
-              Pattern &amp; Backtest Lab
-            </button>
-            <button
-              type="button"
-              data-testid="tab-system-ai"
-              onClick={() => setActiveTab('my')}
-              className={`px-3.5 py-1.5 rounded-full text-xs font-black transition-all cursor-pointer ${
-                activeTab === 'my'
-                  ? 'bg-[#4ADE80] text-[#111318] border-2 border-[#111318]'
-                  : 'text-[#111318]/75 hover:text-[#111318]'
-              }`}
-            >
-              System &amp; AI Memory
-            </button>
-          </nav>
-
-          {/* Controls: Mode Dropdown + Audio/Voice + Key */}
-          <div className="flex items-center gap-1.5 shrink-0">
-            <div className="relative">
-              <button
-                type="button"
-                data-testid="mode-switcher-btn"
-                onClick={() => setShowModeDropdown(!showModeDropdown)}
-                className="min-h-[34px] bg-[#F8CE3B] hover:bg-[#f2c324] text-[#111318] font-mono text-[10px] sm:text-[11px] font-black flex items-center gap-1 cursor-pointer px-2.5 py-1 rounded-xl nb-btn whitespace-nowrap"
-              >
-                <span>{formatModeTitle(gameMode)}</span>
-                <span className="text-[9px]">▼</span>
-              </button>
-
-              {showModeDropdown && (
-                <div className="absolute top-full right-0 mt-2 z-50 bg-white border-2 border-[#111318] shadow-[4px_4px_0px_#111318] rounded-2xl p-1.5 min-w-[172px] space-y-1">
-                  {availableModes.map((m) => (
-                    <button
-                      key={m}
-                      type="button"
-                      onClick={() => {
-                        onSwitchMode(m);
-                        setShowModeDropdown(false);
-                      }}
-                      className={`w-full text-left px-3 py-2 rounded-xl text-xs font-black font-mono transition-colors cursor-pointer ${
-                        gameMode === m
-                          ? 'bg-[#F8CE3B] text-[#111318] border-2 border-[#111318]'
-                          : 'text-[#111318] hover:bg-[#FAF8F2]'
-                      }`}
-                    >
-                      {formatModeTitle(m)}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            <button
-              type="button"
-              onClick={handleToggleMute}
-              title={isMutedState ? 'Unmute SFX' : 'Mute SFX'}
-              className="hidden sm:flex min-h-[34px] px-2.5 rounded-xl bg-white hover:bg-[#FAF8F2] nb-btn text-[11px] font-mono font-black text-[#111318] items-center cursor-pointer whitespace-nowrap"
-            >
-              {isMutedState ? 'SFX OFF' : 'SFX ON'}
-            </button>
-
-            <button
-              type="button"
-              onClick={handleToggleVoice}
-              title="Toggle Voice Cues"
-              className="hidden md:flex min-h-[34px] px-2.5 rounded-xl bg-white hover:bg-[#FAF8F2] nb-btn text-[11px] font-mono font-black text-[#111318] items-center cursor-pointer whitespace-nowrap"
-            >
-              {isVoiceOn ? 'VOICE ON' : 'VOICE OFF'}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setShowKeyModal(!showKeyModal)}
-              className="min-h-[34px] text-[10px] text-[#111318] font-mono font-black px-2.5 py-1 rounded-xl bg-[#38BDF8] hover:bg-[#22b1f2] nb-btn cursor-pointer flex items-center gap-1 tabular-nums whitespace-nowrap"
-            >
-              <span className="sm:hidden">{licenseSession?.tier || 'VIP'}</span>
-              <span className="hidden sm:inline">{remainingTimeStr || 'VIP'}</span>
-            </button>
-          </div>
-        </div>
-
-        {/* Tactile Round Countdown Progress Bar */}
-        <div className="mt-2 h-2 w-full rounded-full bg-white border border-[#111318] overflow-hidden">
-          <div
-            className="h-full bg-[#4ADE80] transition-[width] duration-300"
-            style={{ width: `${roundProgressPct}%` }}
-          />
-        </div>
-
-        {showKeyModal && (
-          <div className="mt-2 p-2.5 rounded-2xl bg-white border-2 border-[#111318] shadow-[3px_3px_0px_#111318] text-xs font-mono flex items-center justify-between gap-2">
-            <div className="truncate text-[#111318]">
-              <span className="font-black">DEVICE LOCKED: </span>
-              <span className="font-bold">{licenseSession?.deviceId}</span>
-            </div>
-            <button
-              type="button"
-              onClick={onLogoutKey}
-              className="px-3 py-1.5 bg-[#FF7597] hover:bg-[#ff5f87] nb-btn text-[#111318] text-[11px] font-black rounded-xl cursor-pointer shrink-0"
-            >
-              Change Key
-            </button>
-          </div>
-        )}
-      </header>
+      <aside
+        data-testid="persistent-system-sidebar"
+        className="hidden lg:flex lg:flex-col lg:sticky lg:top-0 lg:h-[100dvh] lg:overflow-y-auto scrollbar-thin bg-white border-r-2 border-[#111318] p-3 shrink-0 z-30"
+      >
+        <SidebarControlRail
+          activeTab={activeTab}
+          onSelectTab={setActiveTab}
+          gameMode={gameMode}
+          availableModes={availableModes}
+          formatModeTitle={formatModeTitle}
+          onSwitchMode={onSwitchMode}
+          isApiLive={isApiLive}
+          currentPeriod={currentPrediction.period}
+          remainingSeconds={remainingSeconds}
+          roundProgressPct={roundProgressPct}
+          formatTimer={formatTimer}
+          currentLevel={stats.currentLevel}
+          sessionWins={stats.wins}
+          sessionBestStreak={stats.bestStreak}
+          trendPattern={currentPrediction.trendPattern}
+          conservativeMode={currentPrediction.conservativeMode}
+          recoveryMode={recoveryMode}
+          onToggleRecoveryMode={handleToggleRecovery}
+          signalMode={signalMode}
+          onToggleSignalMode={handleToggleSignalMode}
+          serverAiStatus={serverAiStatus}
+          geminiInsight={geminiInsight}
+          isGeminiLoading={isGeminiLoading}
+          isTrainingAi={isTrainingAi}
+          onAskGeminiNow={onAskGeminiNow}
+          onDeepTrainAi={onDeepTrainAi}
+          datasetCount={backtestSummary?.datasetSize ?? drawItems.length}
+          isMutedState={isMutedState}
+          isVoiceOn={isVoiceOn}
+          onToggleMute={handleToggleMute}
+          onToggleVoice={handleToggleVoice}
+          licenseSession={licenseSession}
+          remainingTimeStr={remainingTimeStr}
+          onLogoutKey={onLogoutKey}
+        />
+      </aside>
 
       {/* =========================================================================
-          VIEW 1: COMMAND DESK (2-COLUMN ON DESKTOP, STACKED ON MOBILE)
+          MOBILE SLIDE-OVER SIDEBAR DRAWER (<lg VIEWPORTS)
          ========================================================================= */}
-      {activeTab === 'hack' && (
-        <main className="flex-1 p-3 sm:p-5 space-y-3.5 sm:space-y-4">
-          {/* UNLIMITED CONTINUOUS ENGINE BANNER */}
-          <section
-            data-testid="unlimited-engine-banner"
-            className="rounded-2xl bg-[#111318] border-2 border-[#111318] shadow-[4px_4px_0px_#111318] p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-[#FAF8F2]"
+      {mobileDrawerOpen && (
+        <div
+          className="lg:hidden fixed inset-0 z-50 flex"
+          role="dialog"
+          aria-modal="true"
+          aria-label="System Status & AI Controls"
+        >
+          <div
+            className="fixed inset-0 bg-[#111318]/60"
+            onClick={() => setMobileDrawerOpen(false)}
+          />
+          <div
+            data-testid="mobile-sidebar-drawer"
+            className="relative z-10 w-[86vw] max-w-[320px] h-full overflow-y-auto scrollbar-thin bg-white border-r-2 border-[#111318] p-4 shadow-[6px_0px_0px_#111318]"
           >
-            <div className="flex items-center gap-2.5 flex-wrap">
-              <span className="px-2.5 py-1 rounded-full bg-[#4ADE80] text-[#111318] font-mono text-[10px] font-black border border-[#111318]">
-                UNLIMITED CONTINUOUS WINS
-              </span>
-              <span className="text-xs font-mono text-[#FAF8F2] tabular-nums">
-                Session Wins: <strong className="text-[#4ADE80]">{stats.wins}</strong> · Best Streak:{' '}
-                <strong className="text-[#F8CE3B]">{stats.bestStreak}</strong>
-              </span>
-              <div className="flex items-center gap-1 font-mono text-[10px] tabular-nums">
-                {milestoneTargets.map((m) => {
-                  const hit = stats.wins >= m;
-                  return (
-                    <span
-                      key={m}
-                      className={`px-2 py-0.5 rounded-full font-black ${
-                        hit
-                          ? 'bg-[#F8CE3B] text-[#111318]'
-                          : 'bg-white/10 text-white/60 border border-white/15'
-                      }`}
-                    >
-                      {m}W
-                    </span>
-                  );
-                })}
+            <SidebarControlRail
+              activeTab={activeTab}
+              onSelectTab={setActiveTab}
+              gameMode={gameMode}
+              availableModes={availableModes}
+              formatModeTitle={formatModeTitle}
+              onSwitchMode={onSwitchMode}
+              isApiLive={isApiLive}
+              currentPeriod={currentPrediction.period}
+              remainingSeconds={remainingSeconds}
+              roundProgressPct={roundProgressPct}
+              formatTimer={formatTimer}
+              currentLevel={stats.currentLevel}
+              sessionWins={stats.wins}
+              sessionBestStreak={stats.bestStreak}
+              trendPattern={currentPrediction.trendPattern}
+              conservativeMode={currentPrediction.conservativeMode}
+              recoveryMode={recoveryMode}
+              onToggleRecoveryMode={handleToggleRecovery}
+              signalMode={signalMode}
+              onToggleSignalMode={handleToggleSignalMode}
+              serverAiStatus={serverAiStatus}
+              geminiInsight={geminiInsight}
+              isGeminiLoading={isGeminiLoading}
+              isTrainingAi={isTrainingAi}
+              onAskGeminiNow={onAskGeminiNow}
+              onDeepTrainAi={onDeepTrainAi}
+              datasetCount={backtestSummary?.datasetSize ?? drawItems.length}
+              isMutedState={isMutedState}
+              isVoiceOn={isVoiceOn}
+              onToggleMute={handleToggleMute}
+              onToggleVoice={handleToggleVoice}
+              licenseSession={licenseSession}
+              remainingTimeStr={remainingTimeStr}
+              onLogoutKey={onLogoutKey}
+              isDrawer
+              onCloseDrawer={() => setMobileDrawerOpen(false)}
+            />
+          </div>
+        </div>
+      )}
+
+      {/* =========================================================================
+          MAIN SPLIT-PANE WORKSPACE VIEWPORT
+         ========================================================================= */}
+      <div className="min-w-0 flex flex-col min-h-[100dvh]">
+        {/* Desktop Minimal Contextual Breadcrumb Top Bar */}
+        <header className="hidden lg:flex sticky top-0 z-30 bg-[#FAF8F2] border-b-2 border-[#111318] px-5 py-2.5 items-center justify-between gap-4">
+          <div className="flex items-center gap-2 text-xs font-mono font-bold text-[#111318] min-w-0">
+            <span className="text-[#64748B]">Workspace</span>
+            <span>/</span>
+            <span className="font-display font-black uppercase text-sm text-[#111318]">
+              {activeBreadcrumbLabel}
+            </span>
+            <span>/</span>
+            <span className="px-2 py-0.5 rounded-full bg-white border border-[#111318] font-black text-[11px]">
+              {formatModeTitle(gameMode)}
+            </span>
+          </div>
+
+          <div className="flex items-center gap-2 font-mono text-xs tabular-nums shrink-0">
+            <span className="px-2.5 py-1 rounded-full bg-white border-2 border-[#111318] font-black text-[11px]">
+              #{currentPrediction.period?.slice(-6) || '------'}
+            </span>
+            <span className="px-2.5 py-1 rounded-full bg-[#F8CE3B] border-2 border-[#111318] font-black text-[11px]">
+              {formatTimer(remainingSeconds)}
+            </span>
+            <span className="px-2.5 py-1 rounded-full bg-[#111318] text-[#F8CE3B] font-black text-[10px] whitespace-nowrap">
+              {activeCommanderTag}
+            </span>
+          </div>
+        </header>
+
+        {/* Mobile Compact Top Header (<lg) */}
+        <header className="lg:hidden sticky top-0 z-40 bg-[#FAF8F2] border-b-2 border-[#111318] px-3 py-2">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <button
+                type="button"
+                data-testid="mobile-sidebar-toggle"
+                onClick={() => setMobileDrawerOpen(true)}
+                aria-label="Open system status and AI controls"
+                className="min-h-[34px] px-2.5 rounded-xl bg-white hover:bg-[#F8CE3B] nb-btn text-[11px] font-mono font-black flex items-center gap-1 shrink-0 cursor-pointer"
+              >
+                <span>☰</span>
+                <span>AI</span>
+              </button>
+
+              <div className="w-8 h-8 rounded-full border-2 border-[#111318] bg-[#111318] overflow-hidden shrink-0">
+                <BrandLogo alt="KHELV GAME PENEL" className="w-full h-full rounded-full" />
+              </div>
+
+              <div className="min-w-0">
+                <h1 className="font-display font-black tracking-tight text-xs text-[#111318] truncate uppercase">
+                  KHELV GAME PENEL
+                </h1>
+                <div className="flex items-center gap-1 text-[10px] font-mono text-[#111318] tabular-nums whitespace-nowrap">
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#4ADE80] border border-[#111318]" />
+                  <span className="font-black">#{currentPrediction.period?.slice(-5) || '-----'}</span>
+                  <span className="px-1 rounded bg-[#F8CE3B] border border-[#111318] font-black">
+                    {formatTimer(remainingSeconds)}
+                  </span>
+                </div>
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-1.5 font-mono text-[10px]">
-              {onToggleRecoveryMode && (
+            <div className="flex items-center gap-1.5 shrink-0">
+              <div className="relative">
                 <button
                   type="button"
-                  data-testid="recovery-mode-toggle"
-                  aria-pressed={Boolean(recoveryMode)}
-                  onClick={() => {
-                    sfx.click();
-                    onToggleRecoveryMode();
-                  }}
-                  className={`px-2.5 py-1 rounded-xl font-black border-2 cursor-pointer transition-all ${
-                    recoveryMode
-                      ? 'bg-[#FF7597] text-[#111318] border-[#FAF8F2]'
-                      : 'bg-white text-[#111318] border-[#FAF8F2] hover:bg-[#FEF3C7]'
-                  }`}
+                  onClick={() => setShowModeDropdown(!showModeDropdown)}
+                  className="min-h-[34px] bg-[#F8CE3B] text-[#111318] font-mono text-[10px] font-black flex items-center gap-1 cursor-pointer px-2 py-1 rounded-xl nb-btn whitespace-nowrap"
                 >
-                  {recoveryMode ? 'Recovery Mode: ON (Aggressive Shift)' : 'Recovery Mode: OFF'}
+                  <span>{formatModeTitle(gameMode)}</span>
+                  <span className="text-[9px]">▼</span>
                 </button>
-              )}
-              <span className="text-white/75">Signal Mode:</span>
+                {showModeDropdown && (
+                  <div className="absolute top-full right-0 mt-2 z-50 bg-white border-2 border-[#111318] shadow-[4px_4px_0px_#111318] rounded-2xl p-1.5 min-w-[164px] space-y-1">
+                    {availableModes.map((m) => (
+                      <button
+                        key={m}
+                        type="button"
+                        onClick={() => {
+                          onSwitchMode(m);
+                          setShowModeDropdown(false);
+                        }}
+                        className={`w-full text-left px-3 py-2 rounded-xl text-xs font-black font-mono cursor-pointer ${
+                          gameMode === m
+                            ? 'bg-[#F8CE3B] text-[#111318] border-2 border-[#111318]'
+                            : 'text-[#111318] hover:bg-[#FAF8F2]'
+                        }`}
+                      >
+                        {formatModeTitle(m)}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+
               <button
                 type="button"
-                onClick={() =>
-                  setSignalMode((prev) =>
-                    prev === 'UNLIMITED' ? 'SURESHOT_FILTER' : 'UNLIMITED'
-                  )
-                }
-                className={`px-2.5 py-1 rounded-xl font-black border-2 border-[#FAF8F2] cursor-pointer transition-colors text-[#111318] ${
-                  signalMode === 'UNLIMITED' ? 'bg-[#38BDF8]' : 'bg-[#F8CE3B]'
-                }`}
+                onClick={() => setShowKeyModal(!showKeyModal)}
+                className="min-h-[34px] text-[10px] text-[#111318] font-mono font-black px-2 py-1 rounded-xl bg-[#38BDF8] nb-btn cursor-pointer whitespace-nowrap"
               >
-                {signalMode === 'UNLIMITED' ? 'Unlimited Stream (All Rds)' : 'Sureshot >=4/5 Filter'}
+                {licenseSession?.tier || 'VIP'}
               </button>
             </div>
-          </section>
+          </div>
 
-          {/* 2-COLUMN COMMAND GRID */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-            {/* LEFT COLUMN: 4s Decoder Prediction + Official Tape + Gemini AI */}
+          <div className="mt-1.5 h-1.5 w-full rounded-full bg-white border border-[#111318] overflow-hidden">
+            <div
+              className="h-full bg-[#4ADE80] transition-[width] duration-300"
+              style={{ width: `${roundProgressPct}%` }}
+            />
+          </div>
+
+          {showKeyModal && (
+            <div className="mt-2 p-2 rounded-xl bg-white border-2 border-[#111318] text-[11px] font-mono flex items-center justify-between gap-2">
+              <span className="truncate font-bold">{licenseSession?.deviceId}</span>
+              <button
+                type="button"
+                onClick={onLogoutKey}
+                className="px-2.5 py-1 bg-[#FF7597] nb-btn text-[#111318] text-[10px] font-black rounded-lg cursor-pointer shrink-0"
+              >
+                Change Key
+              </button>
+            </div>
+          )}
+        </header>
+
+        {/* =========================================================================
+            VIEW 1: CLEAN & FOCUSED COMMAND DESK
+           ========================================================================= */}
+        {activeTab === 'hack' && (
+          <main className="flex-1 p-3 sm:p-5 space-y-4">
+            {/* 2-COLUMN COMMAND GRID */}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+            {/* LEFT COLUMN: Clean Prediction Hero + 6-Stat Session Metrics Grid */}
             <div className="lg:col-span-5 space-y-3.5">
               {signalMode === 'SURESHOT_FILTER' &&
                 backtestSummary &&
@@ -617,156 +668,12 @@ export const JujutsuTerminal: React.FC<JujutsuTerminalProps> = ({
                 recoveryMode={recoveryMode}
                 trendPattern={currentPrediction.trendPattern}
                 conservativeMode={currentPrediction.conservativeMode}
+                showDetailedTelemetry={false}
+                activeAiModelLabel={activeCommanderTag}
               />
 
-              {/* LIVE OFFICIAL DRAW TAPE (LAST 16 OFFICIAL RESULTS WITH 3D GAME BALLS) */}
-              <div className="rounded-[24px] bg-white border-2 border-[#111318] shadow-[4px_4px_0px_#111318] p-3.5">
-                <div className="flex items-center justify-between text-[11px] font-mono mb-2.5">
-                  <span className="font-black text-[#111318] uppercase tracking-wider">
-                    Official Draw Tape (Latest 16)
-                  </span>
-                  <span className="px-2 py-0.5 rounded-full bg-[#FAF8F2] border border-[#111318] font-bold text-[#111318] tabular-nums">
-                    Pool: {drawItems.length} Rds
-                  </span>
-                </div>
-                <div className="grid grid-cols-8 gap-1.5 tabular-nums">
-                  {recentTape.map((item, idx) => {
-                    const num = Number(item.number);
-                    const sz = get_big_small(num, isK3);
-                    const isBig = sz === 'BIG';
-                    return (
-                      <div
-                        key={`${item.issueNumber}-${idx}`}
-                        title={`#${item.issueNumber}: ${num} (${sz})`}
-                        className={`rounded-xl py-1.5 px-1 flex flex-col items-center justify-center gap-1 border-2 border-[#111318] font-mono ${
-                          idx === 0
-                            ? 'bg-[#F8CE3B] shadow-[2px_2px_0px_#111318]'
-                            : 'bg-[#FAF8F2]'
-                        }`}
-                      >
-                        <GameBall3D
-                          value={num}
-                          size="xs"
-                          isK3={isK3}
-                          activeRing={idx === 0}
-                        />
-                        <div
-                          className={`text-[9px] font-black leading-none px-1 rounded ${
-                            isBig
-                              ? 'bg-[#F8CE3B] text-[#111318]'
-                              : 'bg-[#38BDF8] text-[#111318]'
-                          }`}
-                        >
-                          {isBig ? 'B' : 'S'}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* GEMINI 4 HYDROGEN + SELF-LEARNING AI CARD */}
-              <div className="rounded-[24px] bg-[#F3E8FF] border-2 border-[#111318] shadow-[4px_4px_0px_#111318] p-3.5 font-mono text-xs tabular-nums text-[#111318]">
-                <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
-                  <div className="font-display font-black text-[#111318] tracking-wide text-xs sm:text-[13px] uppercase">
-                    GEMINI AI · SELF-LEARNING ORACLE
-                  </div>
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    {isGeminiLoading ? (
-                      <span className="px-2 py-0.5 rounded-full bg-[#F8CE3B] text-[#111318] border border-[#111318] text-[10px] font-black whitespace-nowrap">
-                        THINKING...
-                      </span>
-                    ) : geminiInsight?.ok ? (
-                      <span className="px-2 py-0.5 rounded-full bg-[#4ADE80] text-[#111318] border border-[#111318] text-[10px] font-black whitespace-nowrap">
-                        LIVE {geminiInsight.latencyMs ? `${geminiInsight.latencyMs}ms` : ''}
-                      </span>
-                    ) : (
-                      <span className="px-2 py-0.5 rounded-full bg-[#38BDF8] text-[#111318] border border-[#111318] text-[10px] font-black whitespace-nowrap">
-                        34-ALGO QUANT ACTIVE
-                      </span>
-                    )}
-                    {onAskGeminiNow && !isGeminiLoading && (
-                      <button
-                        type="button"
-                        onClick={onAskGeminiNow}
-                        className="px-2.5 py-0.5 rounded-full bg-white hover:bg-[#F8CE3B] nb-btn text-[#111318] text-[10px] font-black cursor-pointer whitespace-nowrap"
-                      >
-                        Sync AI
-                      </button>
-                    )}
-                  </div>
-                </div>
-
-                {selfLearningState && (
-                  <div className="grid grid-cols-4 gap-1.5 text-[10px] mb-2.5">
-                    <div className="p-2 rounded-xl bg-white border-2 border-[#111318] text-center">
-                      <span className="text-[#111318]/70 font-bold block text-[9px]">LEARNED</span>
-                      <strong className="font-black text-[#111318]">{selfLearningState.totalRoundsLearned} rds</strong>
-                    </div>
-                    <div className="p-2 rounded-xl bg-white border-2 border-[#111318] text-center">
-                      <span className="text-[#111318]/70 font-bold block text-[9px]">U2 FIX</span>
-                      <strong className="font-black text-[#15803D]">
-                        {selfLearningState.cyclesTotal > 0
-                          ? `${Math.round(((selfLearningState.l1Wins + selfLearningState.l2Wins) / selfLearningState.cyclesTotal) * 100)}%`
-                          : `${backtestSummary?.bestUnder2FixRate ?? 79}%`}
-                      </strong>
-                    </div>
-                    <div className="p-2 rounded-xl bg-white border-2 border-[#111318] text-center">
-                      <span className="text-[#111318]/70 font-bold block text-[9px]">U3 FIX</span>
-                      <strong className="font-black text-[#B45309]">
-                        {selfLearningState.cyclesTotal > 0
-                          ? `${Math.round(((selfLearningState.l1Wins + selfLearningState.l2Wins + selfLearningState.l3Wins) / selfLearningState.cyclesTotal) * 100)}%`
-                          : `${backtestSummary?.bestUnder3FixRate ?? 90}%`}
-                      </strong>
-                    </div>
-                    <div className="p-2 rounded-xl bg-white border-2 border-[#111318] text-center">
-                      <span className="text-[#111318]/70 font-bold block text-[9px]">U5 SHIELD</span>
-                      <strong className="font-black text-[#0369A1]">
-                        {selfLearningState.cyclesTotal > 0
-                          ? `${Math.round(((selfLearningState.l1Wins + selfLearningState.l2Wins + selfLearningState.l3Wins + (selfLearningState.l4Wins || 0) + (selfLearningState.l5Wins || 0)) / selfLearningState.cyclesTotal) * 100)}%`
-                          : `${backtestSummary?.bestUnder5FixRate ?? 98}%`}
-                      </strong>
-                    </div>
-                  </div>
-                )}
-
-                {geminiInsight?.ok ? (
-                  <div className="space-y-1.5 text-[11px] bg-white rounded-2xl p-2.5 border-2 border-[#111318]">
-                    <div className="flex flex-wrap items-center justify-between gap-1.5">
-                      <span className="text-[#111318] whitespace-nowrap font-bold">
-                        Call:{' '}
-                        <span
-                          className={`px-2 py-0.5 rounded-full border border-[#111318] font-black ${
-                            geminiInsight.prediction === 'BIG' ? 'bg-[#F8CE3B]' : 'bg-[#38BDF8]'
-                          }`}
-                        >
-                          {geminiInsight.prediction} [{geminiInsight.singleDigit}]
-                        </span>{' '}
-                        ({geminiInsight.confidence}%)
-                      </span>
-                      <span className="px-2 py-0.5 rounded-full bg-[#FAF8F2] border border-[#111318] text-[#111318] font-black text-[10px] max-w-full truncate">
-                        {geminiInsight.detectedPattern}
-                      </span>
-                    </div>
-                    <p className="text-[#111318]/80 text-[10px] font-semibold leading-relaxed">
-                      {geminiInsight.analysisReason}
-                    </p>
-                  </div>
-                ) : (
-                  <p className="text-[10px] font-bold text-[#111318]/85 leading-relaxed bg-white/80 rounded-xl p-2 border border-[#111318]">
-                    {geminiInsight?.errorCode === 'QUOTA_COOLDOWN' ||
-                    geminiInsight?.errorCode === 'RESOURCE_EXHAUSTED'
-                      ? 'Gemini free daily quota paused — 34-Algo Length 3-10 Matrix + Mirror/Dragon/ZigZag/Staircase Shield + Self-Learning Booster active.'
-                      : '34-Algo Length 3-10 Matrix + Mirror/Dragon/ZigZag/Staircase Anti-Bust Oracle + Self-Learning Booster synced.'}
-                  </p>
-                )}
-              </div>
-            </div>
-
-            {/* RIGHT COLUMN: Telemetry Ribbon + Neo-Brutalist Live Prediction History Card */}
-            <div className="lg:col-span-7 space-y-3.5">
-              {/* Session Metrics Ribbon */}
-              <div className="grid grid-cols-3 sm:grid-cols-6 gap-2 text-center font-mono tabular-nums">
+              {/* Clean 3x2 Session Metrics Grid */}
+              <div className="grid grid-cols-3 gap-2 text-center font-mono tabular-nums">
                 <div className="p-2.5 rounded-2xl bg-[#DCFCE7] border-2 border-[#111318] shadow-[3px_3px_0px_#111318]">
                   <div className="text-[10px] text-[#111318] uppercase font-sans font-black">Wins</div>
                   <div className="text-base font-black text-[#111318]">{stats.wins}</div>
@@ -805,7 +712,10 @@ export const JujutsuTerminal: React.FC<JujutsuTerminalProps> = ({
                   </div>
                 </div>
               </div>
+            </div>
 
+            {/* RIGHT COLUMN: Neo-Brutalist Live Prediction History Card */}
+            <div className="lg:col-span-7 space-y-3.5">
               {/* Legacy D3 Heatmaps preserved in codebase, hidden cleanly from UI */}
               {SHOW_LEGACY_HEATMAPS && (
                 <>
@@ -1079,7 +989,6 @@ export const JujutsuTerminal: React.FC<JujutsuTerminalProps> = ({
                             <motion.button
                               key={`${row.period}-${index}`}
                               type="button"
-                              layout
                               initial={{ opacity: 0, y: -8 }}
                               animate={{ opacity: 1, y: 0 }}
                               exit={{ opacity: 0 }}
@@ -1210,7 +1119,7 @@ export const JujutsuTerminal: React.FC<JujutsuTerminalProps> = ({
       )}
 
       {/* =========================================================================
-          VIEW 2: PATTERN & BACKTEST LAB
+          VIEW 2: PATTERN & AI LAB
          ========================================================================= */}
       {activeTab === 'pattern' && (
         <PatternAnalysisPanel
@@ -1221,7 +1130,17 @@ export const JujutsuTerminal: React.FC<JujutsuTerminalProps> = ({
           userCalcDetail={userCalcDetail}
           backtestSummary={backtestSummary}
           dtrAnalysis={dtrAnalysis}
+          stats={stats}
           currentPrediction={currentPrediction}
+          recentTape={recentTape}
+          geminiInsight={geminiInsight}
+          isGeminiLoading={isGeminiLoading}
+          selfLearningState={selfLearningState}
+          serverAiStatus={serverAiStatus}
+          isTrainingAi={isTrainingAi}
+          onAskGeminiNow={onAskGeminiNow}
+          onDeepTrainAi={onDeepTrainAi}
+          recoveryMode={recoveryMode}
         />
       )}
 
@@ -1259,41 +1178,88 @@ export const JujutsuTerminal: React.FC<JujutsuTerminalProps> = ({
           </div>
 
           <div className="space-y-4">
-            {selfLearningState && (
+            {(selfLearningState || serverAiStatus) && (
               <div className="rounded-[24px] bg-[#F3E8FF] border-2 border-[#111318] shadow-[4px_4px_0px_#111318] p-4">
-                <div className="flex items-center justify-between mb-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
                   <h3 className="font-display font-black text-[#111318] text-sm uppercase">
-                    SELF-LEARNING REGIME MEMORY
+                    GEMINI 4 + NVIDIA NIM · A-Z SELF-LEARNING MEMORY
                   </h3>
                   <span className="px-2.5 py-0.5 rounded-full bg-[#4ADE80] border border-[#111318] text-xs font-mono font-black text-[#111318] tabular-nums">
-                    {selfLearningState.totalRoundsLearned} Rounds Learned
+                    {serverAiStatus?.totalTradesLearned ?? selfLearningState?.totalRoundsLearned ?? 0} Trades Learned
                   </span>
                 </div>
-                <div className="grid grid-cols-4 gap-2 text-center font-mono text-xs mb-3 tabular-nums">
+
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs font-mono mb-3">
                   <div className="p-2 rounded-xl bg-white border-2 border-[#111318]">
-                    <div className="text-[10px] font-bold text-[#64748B]">L1 WINS</div>
-                    <div className="text-[#15803D] font-black">{selfLearningState.l1Wins}</div>
-                  </div>
-                  <div className="p-2 rounded-xl bg-white border-2 border-[#111318]">
-                    <div className="text-[10px] font-bold text-[#64748B]">L2 FIX</div>
-                    <div className="text-[#0369A1] font-black">{selfLearningState.l2Wins}</div>
-                  </div>
-                  <div className="p-2 rounded-xl bg-white border-2 border-[#111318]">
-                    <div className="text-[10px] font-bold text-[#64748B]">L3-L5 FIX</div>
-                    <div className="text-[#B45309] font-black">
-                      {selfLearningState.l3Wins + (selfLearningState.l4Wins || 0) + (selfLearningState.l5Wins || 0)}
+                    <div className="text-[10px] font-bold text-[#64748B]">COMMANDER MODEL</div>
+                    <div className="text-[#111318] font-black truncate">
+                      {serverAiStatus?.activeBrainModel ||
+                        (serverAiStatus?.nvidiaConfigured
+                          ? serverAiStatus.nvidiaModel || 'meta/llama-3.3-70b-instruct'
+                          : serverAiStatus?.geminiConfigured
+                          ? serverAiStatus.geminiModel || 'gemini-4-hydrogen'
+                          : '34-algo-quant')}
                     </div>
                   </div>
                   <div className="p-2 rounded-xl bg-white border-2 border-[#111318]">
-                    <div className="text-[10px] font-bold text-[#64748B]">GEMINI</div>
-                    <div className="text-[#7E22CE] font-black">
-                      {selfLearningState.geminiTotal > 0
-                        ? `${Math.round((selfLearningState.geminiWins / selfLearningState.geminiTotal) * 100)}%`
-                        : 'READY'}
+                    <div className="text-[10px] font-bold text-[#64748B]">BOOTSTRAP DRAWS</div>
+                    <div className="text-[#0369A1] font-black">
+                      {serverAiStatus?.totalBootstrapDraws ?? drawItems.length} Rds
+                    </div>
+                  </div>
+                  <div className="p-2 rounded-xl bg-white border-2 border-[#111318] col-span-2 sm:col-span-1">
+                    <div className="text-[10px] font-bold text-[#64748B]">NVIDIA NIM SECRET</div>
+                    <div className={`font-black ${serverAiStatus?.nvidiaConfigured ? 'text-[#15803D]' : 'text-[#0369A1]'}`}>
+                      {serverAiStatus?.nvidiaConfigured ? 'ARMED & ACTIVE' : 'ADD NVIDIA_API_KEY'}
                     </div>
                   </div>
                 </div>
-                {selfLearningState.recentLessons.length > 0 && (
+
+                {selfLearningState && (
+                  <div className="grid grid-cols-4 gap-2 text-center font-mono text-xs mb-3 tabular-nums">
+                    <div className="p-2 rounded-xl bg-white border-2 border-[#111318]">
+                      <div className="text-[10px] font-bold text-[#64748B]">L1 WINS</div>
+                      <div className="text-[#15803D] font-black">{selfLearningState.l1Wins}</div>
+                    </div>
+                    <div className="p-2 rounded-xl bg-white border-2 border-[#111318]">
+                      <div className="text-[10px] font-bold text-[#64748B]">L2 FIX</div>
+                      <div className="text-[#0369A1] font-black">{selfLearningState.l2Wins}</div>
+                    </div>
+                    <div className="p-2 rounded-xl bg-white border-2 border-[#111318]">
+                      <div className="text-[10px] font-bold text-[#64748B]">L3-L5 FIX</div>
+                      <div className="text-[#B45309] font-black">
+                        {selfLearningState.l3Wins + (selfLearningState.l4Wins || 0) + (selfLearningState.l5Wins || 0)}
+                      </div>
+                    </div>
+                    <div className="p-2 rounded-xl bg-white border-2 border-[#111318]">
+                      <div className="text-[10px] font-bold text-[#64748B]">AI ACC</div>
+                      <div className="text-[#7E22CE] font-black">
+                        {serverAiStatus?.nvidiaAccuracy && serverAiStatus.nvidiaAccuracy > 0
+                          ? `${serverAiStatus.nvidiaAccuracy}%`
+                          : serverAiStatus?.geminiAccuracy && serverAiStatus.geminiAccuracy > 0
+                          ? `${serverAiStatus.geminiAccuracy}%`
+                          : serverAiStatus?.gpt61Accuracy && serverAiStatus.gpt61Accuracy > 0
+                          ? `${serverAiStatus.gpt61Accuracy}%`
+                          : selfLearningState.geminiTotal > 0
+                          ? `${Math.round((selfLearningState.geminiWins / selfLearningState.geminiTotal) * 100)}%`
+                          : 'READY'}
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {onDeepTrainAi && (
+                  <button
+                    type="button"
+                    disabled={isTrainingAi}
+                    onClick={onDeepTrainAi}
+                    className="w-full mb-3 min-h-[38px] py-2 rounded-xl bg-[#111318] hover:bg-[#272B36] text-[#F8CE3B] border-2 border-[#111318] text-xs font-display font-black uppercase cursor-pointer disabled:opacity-60"
+                  >
+                    {isTrainingAi ? 'Training A-Z Brain on All Draws...' : 'Deep Train AI Brain on Full History'}
+                  </button>
+                )}
+
+                {selfLearningState && selfLearningState.recentLessons.length > 0 && (
                   <div className="space-y-1.5 max-h-40 overflow-y-auto text-[11px] font-mono text-[#111318] scrollbar-thin">
                     {selfLearningState.recentLessons.map((l, i) => (
                       <div
@@ -1447,46 +1413,47 @@ export const JujutsuTerminal: React.FC<JujutsuTerminalProps> = ({
             )}
           </div>
         </main>
-      )}
+        )}
 
-      {/* =========================================================================
-          MOBILE BOTTOM NAVIGATION BAR (44px+ TOUCH TARGETS, NEO-BRUTALIST)
-         ========================================================================= */}
-      <nav className="lg:hidden fixed bottom-0 inset-x-0 bg-[#FAF8F2]/95 backdrop-blur-sm border-t-2 border-[#111318] z-40 px-3 py-1.5 flex items-center justify-around gap-1.5">
-        <button
-          type="button"
-          onClick={() => setActiveTab('hack')}
-          className={`min-h-[44px] flex-1 flex flex-col items-center justify-center rounded-xl text-[11px] font-display font-black cursor-pointer border-2 transition-all ${
-            activeTab === 'hack'
-              ? 'bg-[#F8CE3B] text-[#111318] border-[#111318] shadow-[2px_2px_0px_#111318]'
-              : 'bg-white text-[#111318]/75 border-transparent'
-          }`}
-        >
-          <span>Command</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => setActiveTab('pattern')}
-          className={`min-h-[44px] flex-1 flex flex-col items-center justify-center rounded-xl text-[11px] font-display font-black cursor-pointer border-2 transition-all ${
-            activeTab === 'pattern'
-              ? 'bg-[#38BDF8] text-[#111318] border-[#111318] shadow-[2px_2px_0px_#111318]'
-              : 'bg-white text-[#111318]/75 border-transparent'
-          }`}
-        >
-          <span>Pattern Lab</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => setActiveTab('my')}
-          className={`min-h-[44px] flex-1 flex flex-col items-center justify-center rounded-xl text-[11px] font-display font-black cursor-pointer border-2 transition-all ${
-            activeTab === 'my'
-              ? 'bg-[#4ADE80] text-[#111318] border-[#111318] shadow-[2px_2px_0px_#111318]'
-              : 'bg-white text-[#111318]/75 border-transparent'
-          }`}
-        >
-          <span>System &amp; AI</span>
-        </button>
-      </nav>
+        {/* =========================================================================
+            MOBILE BOTTOM NAVIGATION BAR (44px+ TOUCH TARGETS, NEO-BRUTALIST)
+           ========================================================================= */}
+        <nav className="lg:hidden fixed bottom-0 inset-x-0 bg-[#FAF8F2] border-t-2 border-[#111318] z-40 px-3 py-1.5 flex items-center justify-around gap-1.5">
+          <button
+            type="button"
+            onClick={() => setActiveTab('hack')}
+            className={`min-h-[44px] flex-1 flex flex-col items-center justify-center rounded-xl text-[11px] font-display font-black cursor-pointer border-2 transition-all ${
+              activeTab === 'hack'
+                ? 'bg-[#F8CE3B] text-[#111318] border-[#111318] shadow-[2px_2px_0px_#111318]'
+                : 'bg-white text-[#111318]/75 border-transparent'
+            }`}
+          >
+            <span>Command</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('pattern')}
+            className={`min-h-[44px] flex-1 flex flex-col items-center justify-center rounded-xl text-[11px] font-display font-black cursor-pointer border-2 transition-all ${
+              activeTab === 'pattern'
+                ? 'bg-[#38BDF8] text-[#111318] border-[#111318] shadow-[2px_2px_0px_#111318]'
+                : 'bg-white text-[#111318]/75 border-transparent'
+            }`}
+          >
+            <span>Pattern &amp; AI</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('my')}
+            className={`min-h-[44px] flex-1 flex flex-col items-center justify-center rounded-xl text-[11px] font-display font-black cursor-pointer border-2 transition-all ${
+              activeTab === 'my'
+                ? 'bg-[#4ADE80] text-[#111318] border-[#111318] shadow-[2px_2px_0px_#111318]'
+                : 'bg-white text-[#111318]/75 border-transparent'
+            }`}
+          >
+            <span>System &amp; AI</span>
+          </button>
+        </nav>
+      </div>
     </div>
   );
 };

@@ -1634,9 +1634,9 @@ export function jujutsu_high_winning_predictor(
 
   // Pre-Prediction High-Win Verification Gate Lock:
   // Prevent weak/narrow cluster splits from overriding a verified full-history High-Win Lock,
-  // while respecting confirmed 4x+ active Dragons so we never fade extended Dragons.
+  // while strictly riding confirmed 3x+ active Dragons with s0 so we NEVER bet opposite an active Dragon.
   const hwGate = backtestSummary.highWinVerification;
-  if (dtrAnalysis.streakLength >= 4) {
+  if (dtrAnalysis.streakLength >= 3) {
     finalPrediction = sizes[0] || finalPrediction;
   } else if (
     hwGate &&

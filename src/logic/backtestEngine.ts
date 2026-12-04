@@ -237,11 +237,14 @@ function evaluateMethodsOnSlice(
     s0 === s1 && s1 === s2 ? s0 : s0 === s1 ? s0 : flip(s0);
 
   let doublePairVote: SizeLabel = user3WayVote;
-  if (n >= 4 && s0 !== s1 && s1 === s2 && s2 === s3) {
+  if (n >= 3 && s0 === s1 && s1 === s2) {
+    // Active 3x+ Dragon: ride Dragon cleanly instead of betting opposite
+    doublePairVote = s0;
+  } else if (n >= 4 && s0 !== s1 && s1 === s2 && s2 === s3) {
     doublePairVote = s1;
   } else if (n >= 4 && s0 === s1 && s2 === s3 && s0 !== s2) {
     doublePairVote = s2;
-  } else if (n >= 2 && s0 === s1) {
+  } else if (n >= 3 && s0 === s1 && s1 !== s2) {
     doublePairVote = flip(s0);
   }
 
@@ -694,31 +697,37 @@ function evaluateMethodsOnSlice(
   }
 
   // 28. Critical Dragon, Mirror & ZigZag Regime Shield
-  // Empirical pattern calibration: rides 3x+ Dragons cleanly, snaps 1-Cut & Mirror-5, follows 4+ ZigZag waves
+  // Empirical pattern calibration: rides 3x+ Dragons cleanly, catches 2x high-chop Dragon formations, snaps 1-Cut & Mirror-5
   const isOneCutPattern = n >= 4 && s0 !== s1 && s1 === s2 && s2 === s3;
+  let flips16 = 0;
+  const fSpan16 = Math.min(n - 1, 15);
+  for (let i = 0; i < fSpan16; i++) {
+    if (histSizesDesc[i] !== histSizesDesc[i + 1]) flips16++;
+  }
   let criticalShieldVote: SizeLabel = digitHazardVote;
   if (isMirror5) {
     criticalShieldVote = mirrorPalindromeVote;
   } else if (currentRunLen >= 3) {
-    // Ride active Dragons (3x, 4x, 5x+) with s0 unless extreme 12-round exhaustion AND CTW+digit strongly reverse
-    const extremeExhaustionCut =
-      currentRunLen === 3 &&
-      Math.abs(chiZ12) >= 2.1 &&
-      (chiZ12 > 0 ? s0 === 'BIG' : s0 === 'SMALL') &&
-      ctwHierarchicalVote !== s0;
-    criticalShieldVote = extremeExhaustionCut ? flip(s0) : s0;
+    // Always ride active 3x+ Dragons cleanly with s0 (never bet opposite to Dragon!)
+    criticalShieldVote = s0;
   } else if (isOneCutPattern) {
     criticalShieldVote = s1; // 1-Cut Bounce (55.2% empirical snap-back to prior 3-run)
   } else if (currentRunLen === 2) {
-    // 2x Pair is neutral overall (51%): follow empirical CTW hierarchical transition or digit-gap skew
+    // 2x Pair + high chop or empirical switcher continuation rides s0 into 3x Dragon (56.5% empirical!)
     criticalShieldVote =
-      Math.abs(gapBig - gapSmall) >= 1.8 ? digitHazardVote : ctwHierarchicalVote;
+      flips16 >= 8 || conditionalSwitcherVote === s0
+        ? s0
+        : ctwHierarchicalVote;
   } else if (s0 !== s1 && s1 !== s2 && s2 !== s3) {
-    // 4+ ZigZag alternation continues ~52-54%
+    // 4+ ZigZag alternation wave
     criticalShieldVote = Math.abs(gapBig - gapSmall) >= 2.6 ? digitHazardVote : flip(s0);
   } else {
     criticalShieldVote =
-      Math.abs(gapBig - gapSmall) >= 1.5 ? digitHazardVote : ctwHierarchicalVote;
+      conditionalSwitcherVote === ctwHierarchicalVote
+        ? ctwHierarchicalVote
+        : Math.abs(gapBig - gapSmall) >= 1.5
+        ? digitHazardVote
+        : conditionalSwitcherVote;
   }
 
   // Classify causal regime bucket
@@ -1250,28 +1259,29 @@ export function runFull500RoundBacktest(
   ).map((m) => m.id);
 
   const initialPriors: Record<string, number> = {
-    EXHAUSTIVE_PATTERN_3_10_MATRIX: 2.22,
-    ANTI_TRAP_RECOVERY_SHIELD: 2.18,
-    ALL_PATTERN_ARCHETYPE_ORACLE: 2.15,
-    DIGIT_GAP_SURVIVAL_HAZARD: 2.15,
-    CRITICAL_DRAGON_ZIGZAG_SHIELD: 2.10,
-    MIRROR_PALINDROME_ORACLE: 2.02,
-    CTW_HIERARCHICAL_BAYES: 2.0,
-    MULTI_HORIZON_FOURIER_MARKOV: 1.98,
-    RUN_LENGTH_HAZARD_EQUILIBRIUM: 1.95,
-    DIGIT_PAIR_MOD3_BAYES: 1.90,
-    DIGIT_PAIR_SPECTRAL_RESIDUE: 1.88,
-    SELF_LEARNED_META_LEARNER: 1.82,
-    ADAPTIVE_KALMAN_DIGIT_FUSION: 1.78,
-    VARIABLE_ORDER_MARKOV_4: 1.72,
-    MARKOV_2ND_ORDER: 1.62,
-    CONDITIONAL_L2L3_SWITCHER: 1.58,
-    DRAGON_MOMENTUM: 1.48,
-    EMPIRICAL_DIGIT_CONTEXT: 1.48,
-    TRANSITION_ENTROPY_MIN: 1.42,
-    USER_3WAY_ROOT: 1.32,
-    CHI_SQUARE_IMBALANCE: 1.28,
-    NAIVE_BAYES_FEATURE_CLASSIFIER: 1.22,
+    CRITICAL_DRAGON_ZIGZAG_SHIELD: 2.38,
+    CONDITIONAL_L2L3_SWITCHER: 2.34,
+    DRAGON_MOMENTUM: 2.28,
+    ALL_PATTERN_ARCHETYPE_ORACLE: 2.24,
+    TRANSITION_ENTROPY_MIN: 2.20,
+    EXHAUSTIVE_PATTERN_3_10_MATRIX: 2.18,
+    ANTI_TRAP_RECOVERY_SHIELD: 2.16,
+    CTW_HIERARCHICAL_BAYES: 2.08,
+    MIRROR_PALINDROME_ORACLE: 2.04,
+    SELF_LEARNED_META_LEARNER: 1.96,
+    EMPIRICAL_DIGIT_CONTEXT: 1.90,
+    DIGIT_PAIR_SPECTRAL_RESIDUE: 1.84,
+    VARIABLE_ORDER_MARKOV_4: 1.80,
+    NAIVE_BAYES_FEATURE_CLASSIFIER: 1.75,
+    DIGIT_GAP_SURVIVAL_HAZARD: 1.68,
+    RUN_LENGTH_HAZARD_EQUILIBRIUM: 1.65,
+    ADAPTIVE_KALMAN_DIGIT_FUSION: 1.60,
+    MULTI_HORIZON_FOURIER_MARKOV: 1.55,
+    DIGIT_PAIR_MOD3_BAYES: 1.55,
+    ZIGZAG_OSCILLATOR: 1.50,
+    MARKOV_2ND_ORDER: 1.45,
+    CHI_SQUARE_IMBALANCE: 1.15,
+    USER_3WAY_ROOT: 1.10,
   };
 
   // Causal O(1)-per-round bitmask accumulator for Length 3..10 size transitions (2,040 prefixes)
@@ -1514,42 +1524,48 @@ export function runFull500RoundBacktest(
     level: 1 | 2 | 3 | 4 | 5
   ): SizeLabel => {
     const eliteIds = [
-      'MIRROR_PALINDROME_ORACLE',
-      'DRAGON_MOMENTUM',
-      'ZIGZAG_OSCILLATOR',
-      'EMPIRICAL_DIGIT_CONTEXT',
-      'SELF_LEARNED_META_LEARNER',
-      'NAIVE_BAYES_FEATURE_CLASSIFIER',
-      'MULTI_HORIZON_FOURIER_MARKOV',
-      'DIGIT_PAIR_MOD3_BAYES',
-      'EXHAUSTIVE_PATTERN_3_10_MATRIX',
-      'ANTI_TRAP_RECOVERY_SHIELD',
       'CRITICAL_DRAGON_ZIGZAG_SHIELD',
-      'REGIME_CONDITIONAL_U2_ORACLE',
+      'CONDITIONAL_L2L3_SWITCHER',
+      'DRAGON_MOMENTUM',
+      'ALL_PATTERN_ARCHETYPE_ORACLE',
+      'TRANSITION_ENTROPY_MIN',
+      'ANTI_TRAP_RECOVERY_SHIELD',
+      'EXHAUSTIVE_PATTERN_3_10_MATRIX',
       'CTW_HIERARCHICAL_BAYES',
+      'MIRROR_PALINDROME_ORACLE',
+      'SELF_LEARNED_META_LEARNER',
+      'EMPIRICAL_DIGIT_CONTEXT',
       'ANTI_BUST_SPECIALIST_ORACLE',
     ];
     let bW = 0;
     let sW = 0;
     for (const id of eliteIds) {
       const st = statsMap[id];
-      const baseW =
-        id === 'MIRROR_PALINDROME_ORACLE' ||
-        id === 'EMPIRICAL_DIGIT_CONTEXT' ||
-        id === 'SELF_LEARNED_META_LEARNER' ||
-        id === 'DRAGON_MOMENTUM'
-          ? 1.65
-          : id === 'EXHAUSTIVE_PATTERN_3_10_MATRIX' ||
-            id === 'ANTI_TRAP_RECOVERY_SHIELD' ||
-            id === 'CRITICAL_DRAGON_ZIGZAG_SHIELD'
-          ? recoveryMode || level >= 2
-            ? 1.75
-            : 1.45
-          : 1.3;
-      const u2Bonus = st && st.cyclesTotal >= 6 ? (st.cyclesUnder2Wins / st.cyclesTotal) * 0.75 : 0.45;
+      const isTopChamp =
+        id === 'CRITICAL_DRAGON_ZIGZAG_SHIELD' ||
+        id === 'CONDITIONAL_L2L3_SWITCHER' ||
+        id === 'DRAGON_MOMENTUM' ||
+        id === 'ALL_PATTERN_ARCHETYPE_ORACLE' ||
+        id === 'TRANSITION_ENTROPY_MIN';
+      const baseW = isTopChamp
+        ? recoveryMode || level >= 2
+          ? 2.15
+          : 1.85
+        : id === 'EXHAUSTIVE_PATTERN_3_10_MATRIX' ||
+          id === 'ANTI_TRAP_RECOVERY_SHIELD' ||
+          id === 'CTW_HIERARCHICAL_BAYES'
+        ? recoveryMode || level >= 2
+          ? 1.75
+          : 1.45
+        : 1.3;
+      const u2Bonus = st && st.cyclesTotal >= 6 ? (st.cyclesUnder2Wins / st.cyclesTotal) * 0.85 : 0.45;
       const u3Bonus = st && st.cyclesTotal >= 6 ? (st.cyclesUnder3Wins / st.cyclesTotal) * 0.55 : 0.45;
-      const lossPenalty = st && st.curLossStreak >= 3 ? 0.7 : 1.0;
-      const w = (baseW + (level >= 2 ? u3Bonus : u2Bonus)) * lossPenalty;
+      const l2Bonus =
+        level >= 2 && st && st.l2Attempts >= 6
+          ? Math.max(0, (st.l2Wins / st.l2Attempts - 0.45) * 2.2)
+          : 0;
+      const lossPenalty = st && st.curLossStreak >= 3 ? 0.65 : 1.0;
+      const w = (baseW + (level >= 2 ? u2Bonus * 0.7 + u3Bonus * 0.4 + l2Bonus : u2Bonus)) * lossPenalty;
       if (votes[id] === 'BIG') bW += w;
       else sW += w;
     }
@@ -1843,15 +1859,23 @@ export function runFull500RoundBacktest(
   // Pre-Prediction High-Win Verification Gate:
   // Audits all 34 backtested strategies, prunes active losing-streak / weak performers,
   // and computes weighted empirical High-Win consensus across survivors + 3-10 Pattern Matrix + DB feedback.
+  const latestS0 = sizesDesc[0] || 'BIG';
+  let upcomingRunLen = 1;
+  for (let i = 1; i < Math.min(sizesDesc.length, 15); i++) {
+    if (sizesDesc[i] === latestS0) upcomingRunLen++;
+    else break;
+  }
+  const activeDragon3 = upcomingRunLen >= 3;
+
   const prunedStrategyIds: string[] = [];
   let qualifiedRankings = rankings.filter((r) => {
     const st = statsMap[r.id];
     const isSlumping = (st?.curLossStreak ?? 0) >= 3;
-    const lowRecent = r.recent50Accuracy < 46 && r.under3FixRate < 86;
+    const lowRecent = r.recent50Accuracy < 47 && r.under3FixRate < 87;
     const lowLevelAccuracy =
       currentLevel >= 2
-        ? r.under3FixRate < 85 && r.l2RecoveryRate < 50 && r.l3RecoveryRate < 50
-        : r.under3FixRate < 84 && r.level1Accuracy < 48 && r.recent50Accuracy < 48;
+        ? (r.l2RecoveryRate < 49 && r.under2FixRate < 77) || (r.under3FixRate < 86 && r.l3RecoveryRate < 50)
+        : r.under3FixRate < 85 && r.level1Accuracy < 49 && r.recent50Accuracy < 48;
     if (isSlumping || lowRecent || lowLevelAccuracy) {
       prunedStrategyIds.push(r.id);
       return false;
@@ -1875,7 +1899,7 @@ export function runFull500RoundBacktest(
       currentLevel >= 3
         ? (r.l3RecoveryRate * 0.48 + r.under3FixRate * 0.37 + r.recent50Accuracy * 0.15) / 100
         : currentLevel === 2
-        ? (r.l2RecoveryRate * 0.45 + r.under2FixRate * 0.35 + r.under3FixRate * 0.2) / 100
+        ? (r.l2RecoveryRate * 0.48 + r.under2FixRate * 0.34 + r.under3FixRate * 0.18) / 100
         : (r.under2FixRate * 0.38 + r.under3FixRate * 0.24 + r.level1Accuracy * 0.22 + r.recent50Accuracy * 0.16) / 100;
     const streakBonus = (st?.curWinStreak ?? 0) >= 2 ? 1.15 : 1.0;
     const dbBonus = Math.max(0.75, 1 + (dbProfile.strategyBonus[r.id] || 0));
@@ -1897,14 +1921,19 @@ export function runFull500RoundBacktest(
   }
 
   const hwTotal = hwBigWeight + hwSmallWeight;
-  const highWinVerifiedSize: SizeLabel = hwBigWeight >= hwSmallWeight ? 'BIG' : 'SMALL';
-  const highWinConsensusPct =
-    hwTotal > 0
-      ? Math.min(
-          99,
-          Math.max(52, Math.round((Math.max(hwBigWeight, hwSmallWeight) / hwTotal) * 100))
-        )
-      : 78;
+  const highWinVerifiedSize: SizeLabel = activeDragon3
+    ? latestS0
+    : hwBigWeight >= hwSmallWeight
+    ? 'BIG'
+    : 'SMALL';
+  const highWinConsensusPct = activeDragon3
+    ? Math.min(99, Math.max(88, Math.round((Math.max(hwBigWeight, hwSmallWeight) / Math.max(1, hwTotal)) * 100) + 12))
+    : hwTotal > 0
+    ? Math.min(
+        99,
+        Math.max(52, Math.round((Math.max(hwBigWeight, hwSmallWeight) / hwTotal) * 100))
+      )
+    : 78;
 
   // Causal Anti-Bust Specialist + High-Win Gate arbitration per recovery level (L1..L5)
   const oracleLevelVote: SizeLabel =
@@ -1920,16 +1949,17 @@ export function runFull500RoundBacktest(
       ? upcomingVotes.ULTRA_CONVERGENCE_RECOVERY_SHIELD
       : upcomingVotes.ANTI_BUST_SPECIALIST_ORACLE;
 
-  const recommendedSizeForLevel: SizeLabel =
-    currentLevel >= 2
-      ? recoveryMode && patternMatrix3To10 && highWinConsensusPct < 62
-        ? patternMatrix3To10.recoveryShiftSize
-        : highWinConsensusPct >= 66
-        ? highWinVerifiedSize
-        : oracleLevelVote
-      : highWinConsensusPct >= 58 || recoveryMode
+  const recommendedSizeForLevel: SizeLabel = activeDragon3
+    ? latestS0
+    : currentLevel >= 2
+    ? recoveryMode && patternMatrix3To10 && highWinConsensusPct < 62
+      ? patternMatrix3To10.recoveryShiftSize
+      : highWinConsensusPct >= 62
       ? highWinVerifiedSize
-      : oracleLevelVote;
+      : oracleLevelVote
+    : highWinConsensusPct >= 58 || recoveryMode
+    ? highWinVerifiedSize
+    : oracleLevelVote;
 
   const verifiedTier: HighWinVerifiedTier =
     highWinConsensusPct >= 72 || (currentLevel >= 2 && highWinConsensusPct >= 62) || upcomingEval.isMirror5

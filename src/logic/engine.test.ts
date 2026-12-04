@@ -22,6 +22,12 @@ import {
 } from './patternCombinationEngine';
 import { calculatePatternMomentumData } from './patternMomentumCalculator';
 import { calculateMarketVolatilityMatrix } from './marketVolatilityCalculator';
+import {
+  createEmptyAiBrainState,
+  bootstrapAiBrainFromHistory,
+  recordTradeInAiBrain,
+  buildAiBrainPromptContext,
+} from './aiBrainMemory';
 import { LIVE_BATCH_20261129_MID } from '../data/liveBatch20261129Mid';
 import { LIVE_BATCH_20261129_NIGHT } from '../data/liveBatch20261129Night';
 
@@ -556,4 +562,227 @@ test('singleJackpotDigit & boostedDigit are ALWAYS strictly chosen from predicte
   assert.ok(k3Res.pair.includes(k3Res.singleDigit));
   assert.ok(k3Res.pair[0] >= 11 && k3Res.pair[1] <= 18);
 });
+
+test('Active 3x+ Dragon strictly NEVER flips opposite in predictor or selfLearningBoost across L1-L3', () => {
+  const items = mergeWith500Dataset([], '1M');
+  const baseNums = items.map((it) => Number(it.number));
+  const basePeriods = items.map((it) => it.issueNumber);
+  const state = createInitialSelfLearningState('1M');
+
+  const dragon3Cases: Array<{ prefix: number[]; side: 'BIG' | 'SMALL' }> = [
+    { prefix: [8, 7, 6, 2], side: 'BIG' },
+    { prefix: [1, 2, 3, 7], side: 'SMALL' },
+    { prefix: [9, 6, 5, 8, 1], side: 'BIG' },
+    { prefix: [0, 4, 2, 3, 9], side: 'SMALL' },
+  ];
+
+  for (const c of dragon3Cases) {
+    const nums = [...c.prefix, ...baseNums.slice(0, 600)];
+    for (const lvl of [1, 2, 3] as const) {
+      for (const rec of [false, true]) {
+        const pred = jujutsu_high_winning_predictor(
+          '202612030001',
+          nums,
+          c.side === 'BIG' ? 'SMALL' : 'BIG',
+          lvl,
+          nums[0],
+          false,
+          basePeriods,
+          [],
+          rec,
+          Math.max(0, lvl - 1)
+        );
+        assert.equal(
+          pred.prediction,
+          c.side,
+          `Predictor must ride 3x+ Dragon ${c.side} at L${lvl} (rec=${rec})`
+        );
+
+        const boost = computeSelfLearningBoost(pred, nums, lvl, false, state, rec);
+        assert.equal(
+          boost.boostedPrediction,
+          c.side,
+          `SelfLearningBoost must preserve 3x+ Dragon ${c.side} at L${lvl} (rec=${rec})`
+        );
+      }
+    }
+  }
+});
+
+test('aiBrainMemory bootstraps full history, records A-to-Z trades with dedup, and formats commander briefing', () => {
+  const items = mergeWith500Dataset([], '1M');
+  let brain = createEmptyAiBrainState('1M');
+  brain = bootstrapAiBrainFromHistory(brain, items, false);
+
+  assert.ok(brain.bootstrapDrawsCount >= 2697, `Expected >= 2697 bootstrap draws, got ${brain.bootstrapDrawsCount}`);
+  assert.equal(brain.streakStats.length, 5);
+  assert.deepEqual(
+    brain.streakStats.map((s) => s.bucket),
+    ['1x', '2x', '3x', '4x', '5x+']
+  );
+  assert.ok(brain.topGrams.length > 0, 'topGrams should extract empirical motif edges');
+  assert.ok(Object.keys(brain.digitHotTransitions).length >= 8);
+
+  // Record a WIN trade with gpt-6.1-sol + a custom rule
+  brain = recordTradeInAiBrain(brain, {
+    period: '2026120310001',
+    gameMode: '1M',
+    level: 2,
+    regime: 'DRAGON_3+',
+    predictedSize: 'BIG',
+    predictedPair: [6, 8],
+    predictedDigit: 8,
+    actualNumber: 8,
+    actualSize: 'BIG',
+    outcome: 'JACKPOT',
+    modelUsed: 'gpt-6.1-sol',
+    confidence: 96,
+    lesson: 'Followed 3x BIG Dragon at L2 -> 9X Jackpot hit.',
+    memoryRuleLearned: 'Dragon 3x BIG with digit 8 transition hit 9X Jackpot cleanly.',
+  });
+
+  // Duplicate period should NOT double-count totalTrades
+  brain = recordTradeInAiBrain(brain, {
+    period: '2026120310001',
+    gameMode: '1M',
+    level: 2,
+    regime: 'DRAGON_3+',
+    predictedSize: 'BIG',
+    predictedPair: [6, 8],
+    predictedDigit: 8,
+    actualNumber: 8,
+    actualSize: 'BIG',
+    outcome: 'JACKPOT',
+    modelUsed: 'gpt-6.1-sol',
+    confidence: 96,
+    lesson: 'Dedup update',
+  });
+
+  assert.equal(brain.totalTrades, 1);
+  assert.equal(brain.wins, 1);
+  assert.equal(brain.jackpots, 1);
+  assert.equal(brain.l2Wins, 1);
+  assert.equal(brain.gpt61Total, 1);
+  assert.equal(brain.gpt61Wins, 1);
+  assert.equal(brain.byRegime['DRAGON_3+'].jackpots, 1);
+  assert.ok(
+    brain.learnedRules[0].includes('Dragon 3x BIG with digit 8'),
+    'Custom learned rule must be saved at head of learnedRules'
+  );
+
+  const briefing = buildAiBrainPromptContext(brain, 8);
+  assert.ok(briefing.includes('A-TO-Z AI BRAIN MEMORY'));
+  assert.ok(briefing.includes('GPT-6.1-SOL=100%'));
+  assert.ok(briefing.includes('2026120310001'.slice(-5)));
+});
+
+test('recordGpt61AttemptInAiBrain & appendLearnedRulesToAiBrain track live call/token/error telemetry cleanly', async () => {
+  const { recordGpt61AttemptInAiBrain, appendLearnedRulesToAiBrain } = await import('./aiBrainMemory');
+  let brain = createEmptyAiBrainState('1M');
+
+  brain = recordGpt61AttemptInAiBrain(brain, {
+    success: false,
+    httpStatus: 400,
+    latencyMs: 320,
+    errorMessage: 'HTTP 400: unsupported response_format',
+  });
+  assert.equal(brain.gpt61CallsAttempted, 1);
+  assert.equal(brain.gpt61CallsSucceeded, 0);
+  assert.equal(brain.gpt61LastHttpStatus, 400);
+  assert.ok(brain.gpt61LastError?.includes('HTTP 400'));
+
+  brain = recordGpt61AttemptInAiBrain(brain, {
+    success: true,
+    tokensUsed: 640,
+    latencyMs: 410,
+    httpStatus: 200,
+  });
+  assert.equal(brain.gpt61CallsAttempted, 2);
+  assert.equal(brain.gpt61CallsSucceeded, 1);
+  assert.equal(brain.gpt61TokensUsed, 640);
+  assert.equal(brain.gpt61LastLatencyMs, 410);
+  assert.equal(brain.gpt61LastError, null);
+  assert.ok(brain.gpt61LastSuccessAt && brain.gpt61LastSuccessAt > 0);
+
+  brain = appendLearnedRulesToAiBrain(brain, [
+    'Use Staircase BBSS transition at Level 2 when Z12 stays balanced.',
+    'Use Staircase BBSS transition at Level 2 when Z12 stays balanced.',
+  ]);
+  assert.equal(
+    brain.learnedRules.filter((r) => r.includes('Staircase BBSS')).length,
+    1,
+    'Duplicate rules should be deduplicated'
+  );
+});
+
+test('recordNvidiaAttemptInAiBrain & recordGeminiAttemptInAiBrain track NVIDIA NIM + Gemini 4 Free Commander telemetry cleanly', async () => {
+  const { recordNvidiaAttemptInAiBrain, recordGeminiAttemptInAiBrain } = await import('./aiBrainMemory');
+  let brain = createEmptyAiBrainState('1M');
+
+  brain = recordNvidiaAttemptInAiBrain(brain, {
+    success: true,
+    tokensUsed: 512,
+    latencyMs: 680,
+    httpStatus: 200,
+  });
+  assert.equal(brain.nvidiaCallsAttempted, 1);
+  assert.equal(brain.nvidiaCallsSucceeded, 1);
+  assert.equal(brain.nvidiaTokensUsed, 512);
+  assert.equal(brain.nvidiaLastLatencyMs, 680);
+  assert.equal(brain.nvidiaLastError, null);
+
+  brain = recordGeminiAttemptInAiBrain(brain, {
+    success: true,
+    modelUsed: 'gemini-4-hydrogen',
+    latencyMs: 740,
+  });
+  assert.equal(brain.geminiCallsAttempted, 1);
+  assert.equal(brain.geminiCallsSucceeded, 1);
+  assert.equal(brain.geminiLastModel, 'gemini-4-hydrogen');
+  assert.equal(brain.geminiLastLatencyMs, 740);
+  assert.equal(brain.geminiLastError, null);
+
+  brain = recordTradeInAiBrain(brain, {
+    period: '2026120410001',
+    gameMode: '1M',
+    level: 1,
+    regime: 'DRAGON_3+',
+    predictedSize: 'BIG',
+    predictedPair: [7, 8],
+    predictedDigit: 7,
+    actualNumber: 7,
+    actualSize: 'BIG',
+    outcome: 'JACKPOT',
+    modelUsed: 'meta/llama-3.3-70b-instruct',
+    confidence: 97,
+    lesson: 'NVIDIA NIM nailed 3x Dragon BIG + 9X digit 7.',
+  });
+  brain = recordTradeInAiBrain(brain, {
+    period: '2026120410002',
+    gameMode: '1M',
+    level: 1,
+    regime: 'ZIGZAG',
+    predictedSize: 'SMALL',
+    predictedPair: [1, 3],
+    predictedDigit: 3,
+    actualNumber: 1,
+    actualSize: 'SMALL',
+    outcome: 'WIN',
+    modelUsed: 'gemini-4-hydrogen',
+    confidence: 95,
+    lesson: 'Gemini 4 Hydrogen nailed Zig-Zag SMALL.',
+  });
+
+  assert.equal(brain.nvidiaTotal, 1);
+  assert.equal(brain.nvidiaWins, 1);
+  assert.equal(brain.geminiTotal, 1);
+  assert.equal(brain.geminiWins, 1);
+
+  const briefing = buildAiBrainPromptContext(brain, 1);
+  assert.ok(briefing.includes('NVIDIA-NIM=100% (1/1)'));
+  assert.ok(briefing.includes('GEMINI=100% (1/1)'));
+});
+
+
+
 

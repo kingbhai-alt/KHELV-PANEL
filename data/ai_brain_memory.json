@@ -1,0 +1,4254 @@
+{
+  "1M": {
+    "mode": "1M",
+    "bootstrapDrawsCount": 2697,
+    "lastBootstrappedAt": 1796375325989,
+    "streakStats": [
+      {
+        "bucket": "1x",
+        "continueCount": 663,
+        "cutCount": 708,
+        "total": 1371,
+        "continuePct": 48.4
+      },
+      {
+        "bucket": "2x",
+        "continueCount": 338,
+        "cutCount": 325,
+        "total": 663,
+        "continuePct": 51
+      },
+      {
+        "bucket": "3x",
+        "continueCount": 167,
+        "cutCount": 171,
+        "total": 338,
+        "continuePct": 49.4
+      },
+      {
+        "bucket": "4x",
+        "continueCount": 79,
+        "cutCount": 88,
+        "total": 167,
+        "continuePct": 47.3
+      },
+      {
+        "bucket": "5x+",
+        "continueCount": 78,
+        "cutCount": 79,
+        "total": 157,
+        "continuePct": 49.7
+      }
+    ],
+    "topGrams": [
+      {
+        "pattern": "BSS",
+        "bigNext": 147,
+        "smallNext": 189,
+        "total": 336,
+        "favored": "SMALL",
+        "winRatePct": 56.3
+      },
+      {
+        "pattern": "BBB",
+        "bigNext": 128,
+        "smallNext": 167,
+        "total": 295,
+        "favored": "SMALL",
+        "winRatePct": 56.6
+      },
+      {
+        "pattern": "SSS",
+        "bigNext": 171,
+        "smallNext": 196,
+        "total": 367,
+        "favored": "SMALL",
+        "winRatePct": 53.4
+      },
+      {
+        "pattern": "BSSS",
+        "bigNext": 70,
+        "smallNext": 101,
+        "total": 171,
+        "favored": "SMALL",
+        "winRatePct": 59.1
+      },
+      {
+        "pattern": "BBBS",
+        "bigNext": 73,
+        "smallNext": 94,
+        "total": 167,
+        "favored": "SMALL",
+        "winRatePct": 56.3
+      },
+      {
+        "pattern": "SBSS",
+        "bigNext": 103,
+        "smallNext": 85,
+        "total": 188,
+        "favored": "BIG",
+        "winRatePct": 54.8
+      },
+      {
+        "pattern": "SSSB",
+        "bigNext": 77,
+        "smallNext": 94,
+        "total": 171,
+        "favored": "SMALL",
+        "winRatePct": 55
+      },
+      {
+        "pattern": "BBSB",
+        "bigNext": 96,
+        "smallNext": 81,
+        "total": 177,
+        "favored": "BIG",
+        "winRatePct": 54.2
+      },
+      {
+        "pattern": "BBBB",
+        "bigNext": 55,
+        "smallNext": 73,
+        "total": 128,
+        "favored": "SMALL",
+        "winRatePct": 57
+      },
+      {
+        "pattern": "SSBS",
+        "bigNext": 78,
+        "smallNext": 91,
+        "total": 169,
+        "favored": "SMALL",
+        "winRatePct": 53.8
+      },
+      {
+        "pattern": "BSBB",
+        "bigNext": 86,
+        "smallNext": 72,
+        "total": 158,
+        "favored": "BIG",
+        "winRatePct": 54.4
+      },
+      {
+        "pattern": "SBBS",
+        "bigNext": 72,
+        "smallNext": 86,
+        "total": 158,
+        "favored": "SMALL",
+        "winRatePct": 54.4
+      },
+      {
+        "pattern": "BSSB",
+        "bigNext": 77,
+        "smallNext": 88,
+        "total": 165,
+        "favored": "SMALL",
+        "winRatePct": 53.3
+      },
+      {
+        "pattern": "BSSSS",
+        "bigNext": 38,
+        "smallNext": 56,
+        "total": 94,
+        "favored": "SMALL",
+        "winRatePct": 59.6
+      },
+      {
+        "pattern": "SSSBB",
+        "bigNext": 31,
+        "smallNext": 49,
+        "total": 80,
+        "favored": "SMALL",
+        "winRatePct": 61.3
+      },
+      {
+        "pattern": "SBBBS",
+        "bigNext": 54,
+        "smallNext": 40,
+        "total": 94,
+        "favored": "BIG",
+        "winRatePct": 57.4
+      },
+      {
+        "pattern": "SBSSB",
+        "bigNext": 51,
+        "smallNext": 37,
+        "total": 88,
+        "favored": "BIG",
+        "winRatePct": 58
+      },
+      {
+        "pattern": "BBSBB",
+        "bigNext": 50,
+        "smallNext": 36,
+        "total": 86,
+        "favored": "BIG",
+        "winRatePct": 58.1
+      },
+      {
+        "pattern": "BBBSS",
+        "bigNext": 28,
+        "smallNext": 43,
+        "total": 71,
+        "favored": "SMALL",
+        "winRatePct": 60.6
+      },
+      {
+        "pattern": "SBBBSB",
+        "bigNext": 33,
+        "smallNext": 18,
+        "total": 51,
+        "favored": "BIG",
+        "winRatePct": 64.7
+      },
+      {
+        "pattern": "BSSSB",
+        "bigNext": 32,
+        "smallNext": 45,
+        "total": 77,
+        "favored": "SMALL",
+        "winRatePct": 58.4
+      },
+      {
+        "pattern": "SSSSS",
+        "bigNext": 46,
+        "smallNext": 56,
+        "total": 102,
+        "favored": "SMALL",
+        "winRatePct": 54.9
+      },
+      {
+        "pattern": "SSSSSS",
+        "bigNext": 21,
+        "smallNext": 35,
+        "total": 56,
+        "favored": "SMALL",
+        "winRatePct": 62.5
+      },
+      {
+        "pattern": "BSSBS",
+        "bigNext": 34,
+        "smallNext": 44,
+        "total": 78,
+        "favored": "SMALL",
+        "winRatePct": 56.4
+      },
+      {
+        "pattern": "SSBSS",
+        "bigNext": 38,
+        "smallNext": 47,
+        "total": 85,
+        "favored": "SMALL",
+        "winRatePct": 55.3
+      },
+      {
+        "pattern": "BSBBS",
+        "bigNext": 41,
+        "smallNext": 31,
+        "total": 72,
+        "favored": "BIG",
+        "winRatePct": 56.9
+      },
+      {
+        "pattern": "BSSSBS",
+        "bigNext": 17,
+        "smallNext": 29,
+        "total": 46,
+        "favored": "SMALL",
+        "winRatePct": 63
+      },
+      {
+        "pattern": "SBBSS",
+        "bigNext": 34,
+        "smallNext": 43,
+        "total": 77,
+        "favored": "SMALL",
+        "winRatePct": 55.8
+      }
+    ],
+    "digitHotTransitions": {
+      "0": [
+        {
+          "digit": 6,
+          "count": 43,
+          "pct": 15.4
+        },
+        {
+          "digit": 3,
+          "count": 39,
+          "pct": 13.9
+        },
+        {
+          "digit": 4,
+          "count": 30,
+          "pct": 10.7
+        },
+        {
+          "digit": 1,
+          "count": 29,
+          "pct": 10.4
+        }
+      ],
+      "1": [
+        {
+          "digit": 5,
+          "count": 36,
+          "pct": 12.7
+        },
+        {
+          "digit": 8,
+          "count": 34,
+          "pct": 12
+        },
+        {
+          "digit": 2,
+          "count": 33,
+          "pct": 11.6
+        },
+        {
+          "digit": 3,
+          "count": 32,
+          "pct": 11.3
+        }
+      ],
+      "2": [
+        {
+          "digit": 3,
+          "count": 37,
+          "pct": 13.7
+        },
+        {
+          "digit": 5,
+          "count": 33,
+          "pct": 12.2
+        },
+        {
+          "digit": 6,
+          "count": 30,
+          "pct": 11.1
+        },
+        {
+          "digit": 0,
+          "count": 29,
+          "pct": 10.7
+        }
+      ],
+      "3": [
+        {
+          "digit": 1,
+          "count": 42,
+          "pct": 14.2
+        },
+        {
+          "digit": 3,
+          "count": 41,
+          "pct": 13.9
+        },
+        {
+          "digit": 7,
+          "count": 30,
+          "pct": 10.2
+        },
+        {
+          "digit": 0,
+          "count": 29,
+          "pct": 9.8
+        }
+      ],
+      "4": [
+        {
+          "digit": 9,
+          "count": 33,
+          "pct": 12.7
+        },
+        {
+          "digit": 1,
+          "count": 32,
+          "pct": 12.3
+        },
+        {
+          "digit": 4,
+          "count": 30,
+          "pct": 11.5
+        },
+        {
+          "digit": 2,
+          "count": 29,
+          "pct": 11.2
+        }
+      ],
+      "5": [
+        {
+          "digit": 3,
+          "count": 33,
+          "pct": 12.5
+        },
+        {
+          "digit": 5,
+          "count": 29,
+          "pct": 11
+        },
+        {
+          "digit": 4,
+          "count": 28,
+          "pct": 10.6
+        },
+        {
+          "digit": 9,
+          "count": 28,
+          "pct": 10.6
+        }
+      ],
+      "6": [
+        {
+          "digit": 0,
+          "count": 40,
+          "pct": 14.7
+        },
+        {
+          "digit": 5,
+          "count": 30,
+          "pct": 11
+        },
+        {
+          "digit": 1,
+          "count": 29,
+          "pct": 10.7
+        },
+        {
+          "digit": 7,
+          "count": 29,
+          "pct": 10.7
+        }
+      ],
+      "7": [
+        {
+          "digit": 4,
+          "count": 40,
+          "pct": 14.8
+        },
+        {
+          "digit": 0,
+          "count": 33,
+          "pct": 12.2
+        },
+        {
+          "digit": 1,
+          "count": 31,
+          "pct": 11.4
+        },
+        {
+          "digit": 7,
+          "count": 31,
+          "pct": 11.4
+        }
+      ],
+      "8": [
+        {
+          "digit": 2,
+          "count": 35,
+          "pct": 14.7
+        },
+        {
+          "digit": 0,
+          "count": 28,
+          "pct": 11.8
+        },
+        {
+          "digit": 6,
+          "count": 28,
+          "pct": 11.8
+        },
+        {
+          "digit": 4,
+          "count": 25,
+          "pct": 10.5
+        }
+      ],
+      "9": [
+        {
+          "digit": 7,
+          "count": 37,
+          "pct": 14.1
+        },
+        {
+          "digit": 0,
+          "count": 31,
+          "pct": 11.8
+        },
+        {
+          "digit": 1,
+          "count": 31,
+          "pct": 11.8
+        },
+        {
+          "digit": 2,
+          "count": 31,
+          "pct": 11.8
+        }
+      ]
+    },
+    "totalTrades": 21,
+    "wins": 8,
+    "losses": 13,
+    "jackpots": 0,
+    "l1Wins": 6,
+    "l2Wins": 2,
+    "l3Wins": 0,
+    "l4Wins": 0,
+    "l5Wins": 0,
+    "lossesOverL3": 0,
+    "gpt61Wins": 1,
+    "gpt61Total": 1,
+    "geminiWins": 2,
+    "geminiTotal": 5,
+    "byRegime": {
+      "CHOPPY_MIXED": {
+        "wins": 2,
+        "jackpots": 0,
+        "losses": 5,
+        "total": 7,
+        "winRatePct": 28.6
+      },
+      "MIRROR_PALINDROME": {
+        "wins": 2,
+        "jackpots": 0,
+        "losses": 2,
+        "total": 4,
+        "winRatePct": 50
+      },
+      "DRAGON_3+": {
+        "wins": 0,
+        "jackpots": 0,
+        "losses": 4,
+        "total": 4,
+        "winRatePct": 0
+      },
+      "ONE_CUT_AFTER_DRAGON": {
+        "wins": 2,
+        "jackpots": 0,
+        "losses": 1,
+        "total": 3,
+        "winRatePct": 66.7
+      },
+      "PAIR_2_2": {
+        "wins": 1,
+        "jackpots": 0,
+        "losses": 1,
+        "total": 2,
+        "winRatePct": 50
+      },
+      "ZIGZAG_4+": {
+        "wins": 1,
+        "jackpots": 0,
+        "losses": 0,
+        "total": 1,
+        "winRatePct": 100
+      }
+    },
+    "learnedRules": [
+      "During CHOPPY_MIXED periods following a 2x SMALL streak, prioritize SMALL entries over raw digit roots to satisfy the BSS N-gram frequency edge.",
+      "During 3+ dragon streaks, terminate all counter-trend analytical queries and lock to streak direction until L1 reversal confirmed.",
+      "Enforce strict DRAGON_3+ streak continuation until the first L1 break, ignoring L2 counter-trend noise to maximize the 56.3% 4x continuation edge.",
+      "During CHOPPY_MIXED cycles, anchor entry signals to BSS->SMALL and SSS->SMALL n-gram edges, disregarding secondary digital root noise.",
+      "Prioritize ONE_CUT_AFTER_DRAGON reversal sequences only when 34-algo consensus exceeds 80%, reverting to the prior streak direction to neutralize volatility.",
+      "In PAIR_2_2 regimes, reinforce the 2x SMALL streak momentum; avoid contradictory digital root calls if they bypass the consensus L1 meta-ensemble.",
+      "During 2x+ BIG streaks, reject raw digit root calculations if they contradict the 34-algo ensemble Mirror-5 symmetry consensus.",
+      "Rule: DRAGON_3+ active state overrides all entropy-based minor fluctuations; stay locked to streak-side until the first L1 break.",
+      "In CHOPPY_MIXED with 2x SMALL and BSS n-gram edge, align with 30/34 algo consensus and empirical next-digit pairs.",
+      "ONE_CUT_AFTER_DRAGON with >=80% algo consensus and aligned digital roots strongly favors snap-back to prior streak side.",
+      "DRAGON_3+ L2 guard: L2 MISS on DRAGON_3+: AI called SMALL, actual BIG(5) -> Adjust DRAGON_3+ weight",
+      "ONE_CUT_AFTER_DRAGON L2 guard: L2 MISS on ONE_CUT_AFTER_DRAGON: AI called BIG, actual SMALL(0) -> Adjust ONE_CUT_AFTER_DRAGON weight",
+      "Always ride active 3x+ Dragons cleanly with streakSide — never bet opposite on an extended Dragon.",
+      "After a 3+ streak breaks by 1 opposite draw (1-Cut), snap back to prior streak side (~54.1% continuation).",
+      "Mirror-5 palindrome (AA-B-AA) strongly returns toward s0 (~59.7% empirical).",
+      "Always select 9X singleJackpotDigit strictly from the predicted 2-number pair."
+    ],
+    "recentTrades": [
+      {
+        "period": "20261204100010539",
+        "gameMode": "1M",
+        "level": 1,
+        "regime": "CHOPPY_MIXED",
+        "predictedSize": "SMALL",
+        "predictedPair": [
+          1,
+          2
+        ],
+        "predictedDigit": 1,
+        "actualNumber": 4,
+        "actualSize": "SMALL",
+        "outcome": "WIN",
+        "modelUsed": "gpt-6.1-sol",
+        "confidence": 99,
+        "lesson": "L1 WIN on CHOPPY_MIXED: AI SMALL matched SMALL(4)",
+        "timestamp": 1796374740988
+      },
+      {
+        "period": "20261204100010534",
+        "gameMode": "1M",
+        "level": 1,
+        "regime": "PAIR_2_2",
+        "predictedSize": "SMALL",
+        "predictedPair": [
+          1,
+          3
+        ],
+        "predictedDigit": 1,
+        "actualNumber": 7,
+        "actualSize": "BIG",
+        "outcome": "LOSS",
+        "modelUsed": "gemini-3.1-flash-lite",
+        "confidence": 96,
+        "lesson": "L1 MISS on PAIR_2_2: AI called SMALL, actual BIG(7) -> Adjust PAIR_2_2 weight",
+        "memoryRuleLearned": "In PAIR_2_2 regimes, reinforce the 2x SMALL streak momentum; avoid contradictory digital root calls if they bypass the consensus L1 meta-ensemble.",
+        "timestamp": 1796374437961
+      },
+      {
+        "period": "20261204100010532",
+        "gameMode": "1M",
+        "level": 1,
+        "regime": "MIRROR_PALINDROME",
+        "predictedSize": "SMALL",
+        "predictedPair": [
+          1,
+          2
+        ],
+        "predictedDigit": 2,
+        "actualNumber": 1,
+        "actualSize": "SMALL",
+        "outcome": "WIN",
+        "modelUsed": "gemini-3.1-flash-lite",
+        "confidence": 96,
+        "lesson": "L1 WIN on MIRROR_PALINDROME: AI SMALL matched SMALL(1)",
+        "memoryRuleLearned": "During 2x+ BIG streaks, reject raw digit root calculations if they contradict the 34-algo ensemble Mirror-5 symmetry consensus.",
+        "timestamp": 1796374336272
+      },
+      {
+        "period": "20261204100010529",
+        "gameMode": "1M",
+        "level": 1,
+        "regime": "DRAGON_3+",
+        "predictedSize": "BIG",
+        "predictedPair": [
+          6,
+          8
+        ],
+        "predictedDigit": 6,
+        "actualNumber": 1,
+        "actualSize": "SMALL",
+        "outcome": "LOSS",
+        "modelUsed": "gemini-3.1-flash-lite",
+        "confidence": 96,
+        "lesson": "L1 MISS on DRAGON_3+: AI called BIG, actual SMALL(1) -> Adjust DRAGON_3+ weight",
+        "memoryRuleLearned": "Rule: DRAGON_3+ active state overrides all entropy-based minor fluctuations; stay locked to streak-side until the first L1 break.",
+        "timestamp": 1796374138752
+      },
+      {
+        "period": "20261204100010526",
+        "gameMode": "1M",
+        "level": 1,
+        "regime": "CHOPPY_MIXED",
+        "predictedSize": "SMALL",
+        "predictedPair": [
+          2,
+          3
+        ],
+        "predictedDigit": 2,
+        "actualNumber": 7,
+        "actualSize": "BIG",
+        "outcome": "LOSS",
+        "modelUsed": "gemini-4-hydrogen",
+        "confidence": 96,
+        "lesson": "L1 MISS on CHOPPY_MIXED: AI called SMALL, actual BIG(7) -> Adjust CHOPPY_MIXED weight",
+        "memoryRuleLearned": "In CHOPPY_MIXED with 2x SMALL and BSS n-gram edge, align with 30/34 algo consensus and empirical next-digit pairs.",
+        "timestamp": 1796373979825
+      },
+      {
+        "period": "20261204100010523",
+        "gameMode": "1M",
+        "level": 1,
+        "regime": "ONE_CUT_AFTER_DRAGON",
+        "predictedSize": "BIG",
+        "predictedPair": [
+          5,
+          6
+        ],
+        "predictedDigit": 5,
+        "actualNumber": 6,
+        "actualSize": "BIG",
+        "outcome": "WIN",
+        "modelUsed": "gemini-4-hydrogen",
+        "confidence": 96,
+        "lesson": "L1 WIN on ONE_CUT_AFTER_DRAGON: AI BIG matched BIG(6)",
+        "memoryRuleLearned": "ONE_CUT_AFTER_DRAGON with >=80% algo consensus and aligned digital roots strongly favors snap-back to prior streak side.",
+        "timestamp": 1796373803885
+      },
+      {
+        "period": "20261203100011174",
+        "gameMode": "1M",
+        "level": 1,
+        "regime": "DRAGON_3+",
+        "predictedSize": "SMALL",
+        "predictedPair": [
+          1,
+          3
+        ],
+        "predictedDigit": 1,
+        "actualNumber": 9,
+        "actualSize": "BIG",
+        "outcome": "LOSS",
+        "modelUsed": "34-Algo-Quant",
+        "confidence": 99,
+        "lesson": "L1 MISS on DRAGON_3+: AI called SMALL, actual BIG(9) -> Adjust DRAGON_3+ weight",
+        "timestamp": 1796326442204
+      },
+      {
+        "period": "20261203100011169",
+        "gameMode": "1M",
+        "level": 2,
+        "regime": "ZIGZAG_4+",
+        "predictedSize": "SMALL",
+        "predictedPair": [
+          0,
+          1
+        ],
+        "predictedDigit": 0,
+        "actualNumber": 1,
+        "actualSize": "SMALL",
+        "outcome": "WIN",
+        "modelUsed": "34-Algo-Quant",
+        "confidence": 99,
+        "lesson": "L2 WIN on ZIGZAG_4+: AI SMALL matched SMALL(1)",
+        "timestamp": 1796326140236
+      },
+      {
+        "period": "20261203100011168",
+        "gameMode": "1M",
+        "level": 1,
+        "regime": "CHOPPY_MIXED",
+        "predictedSize": "SMALL",
+        "predictedPair": [
+          0,
+          3
+        ],
+        "predictedDigit": 3,
+        "actualNumber": 9,
+        "actualSize": "BIG",
+        "outcome": "LOSS",
+        "modelUsed": "34-Algo-Quant",
+        "confidence": 96,
+        "lesson": "L1 MISS on CHOPPY_MIXED: AI called SMALL, actual BIG(9) -> Adjust CHOPPY_MIXED weight",
+        "timestamp": 1796326136779
+      },
+      {
+        "period": "20261203100011167",
+        "gameMode": "1M",
+        "level": 1,
+        "regime": "ONE_CUT_AFTER_DRAGON",
+        "predictedSize": "SMALL",
+        "predictedPair": [
+          1,
+          3
+        ],
+        "predictedDigit": 3,
+        "actualNumber": 2,
+        "actualSize": "SMALL",
+        "outcome": "WIN",
+        "modelUsed": "34-Algo-Quant",
+        "confidence": 99,
+        "lesson": "L1 WIN on ONE_CUT_AFTER_DRAGON: AI SMALL matched SMALL(2)",
+        "timestamp": 1796326053734
+      },
+      {
+        "period": "20261203100011166",
+        "gameMode": "1M",
+        "level": 2,
+        "regime": "DRAGON_3+",
+        "predictedSize": "SMALL",
+        "predictedPair": [
+          1,
+          3
+        ],
+        "predictedDigit": 1,
+        "actualNumber": 5,
+        "actualSize": "BIG",
+        "outcome": "LOSS",
+        "modelUsed": "34-Algo-Quant",
+        "confidence": 99,
+        "lesson": "L2 MISS on DRAGON_3+: AI called SMALL, actual BIG(5) -> Adjust DRAGON_3+ weight",
+        "timestamp": 1796325962959
+      },
+      {
+        "period": "20261203100011165",
+        "gameMode": "1M",
+        "level": 1,
+        "regime": "MIRROR_PALINDROME",
+        "predictedSize": "BIG",
+        "predictedPair": [
+          5,
+          6
+        ],
+        "predictedDigit": 5,
+        "actualNumber": 3,
+        "actualSize": "SMALL",
+        "outcome": "LOSS",
+        "modelUsed": "34-Algo-Quant",
+        "confidence": 96,
+        "lesson": "L1 MISS on MIRROR_PALINDROME: AI called BIG, actual SMALL(3) -> Adjust MIRROR_PALINDROME weight",
+        "timestamp": 1796325899456
+      },
+      {
+        "period": "20261203100011163",
+        "gameMode": "1M",
+        "level": 2,
+        "regime": "PAIR_2_2",
+        "predictedSize": "SMALL",
+        "predictedPair": [
+          2,
+          3
+        ],
+        "predictedDigit": 3,
+        "actualNumber": 0,
+        "actualSize": "SMALL",
+        "outcome": "WIN",
+        "modelUsed": "34-Algo-Quant",
+        "confidence": 96,
+        "lesson": "L2 WIN on PAIR_2_2: AI SMALL matched SMALL(0)",
+        "timestamp": 1796325803139
+      },
+      {
+        "period": "20261203100011162",
+        "gameMode": "1M",
+        "level": 1,
+        "regime": "MIRROR_PALINDROME",
+        "predictedSize": "SMALL",
+        "predictedPair": [
+          0,
+          1
+        ],
+        "predictedDigit": 1,
+        "actualNumber": 9,
+        "actualSize": "BIG",
+        "outcome": "LOSS",
+        "modelUsed": "34-Algo-Quant",
+        "confidence": 96,
+        "lesson": "L1 MISS on MIRROR_PALINDROME: AI called SMALL, actual BIG(9) -> Adjust MIRROR_PALINDROME weight",
+        "timestamp": 1796325717935
+      },
+      {
+        "period": "20261203100011158",
+        "gameMode": "1M",
+        "level": 1,
+        "regime": "CHOPPY_MIXED",
+        "predictedSize": "BIG",
+        "predictedPair": [
+          5,
+          8
+        ],
+        "predictedDigit": 8,
+        "actualNumber": 2,
+        "actualSize": "SMALL",
+        "outcome": "LOSS",
+        "modelUsed": "34-Algo-Quant",
+        "confidence": 99,
+        "lesson": "L1 MISS on CHOPPY_MIXED: AI called BIG, actual SMALL(2) -> Adjust CHOPPY_MIXED weight",
+        "timestamp": 1796325479063
+      },
+      {
+        "period": "20261203100011149",
+        "gameMode": "1M",
+        "level": 2,
+        "regime": "ONE_CUT_AFTER_DRAGON",
+        "predictedSize": "BIG",
+        "predictedPair": [
+          5,
+          7
+        ],
+        "predictedDigit": 5,
+        "actualNumber": 0,
+        "actualSize": "SMALL",
+        "outcome": "LOSS",
+        "modelUsed": "34-Algo-Quant",
+        "confidence": 99,
+        "lesson": "L2 MISS on ONE_CUT_AFTER_DRAGON: AI called BIG, actual SMALL(0) -> Adjust ONE_CUT_AFTER_DRAGON weight",
+        "timestamp": 1796324945778
+      },
+      {
+        "period": "20261203100011148",
+        "gameMode": "1M",
+        "level": 1,
+        "regime": "DRAGON_3+",
+        "predictedSize": "BIG",
+        "predictedPair": [
+          7,
+          9
+        ],
+        "predictedDigit": 9,
+        "actualNumber": 1,
+        "actualSize": "SMALL",
+        "outcome": "LOSS",
+        "modelUsed": "34-Algo-Quant",
+        "confidence": 96,
+        "lesson": "L1 MISS on DRAGON_3+: AI called BIG, actual SMALL(1) -> Adjust DRAGON_3+ weight",
+        "timestamp": 1796324880050
+      },
+      {
+        "period": "20261203100011144",
+        "gameMode": "1M",
+        "level": 1,
+        "regime": "CHOPPY_MIXED",
+        "predictedSize": "SMALL",
+        "predictedPair": [
+          0,
+          4
+        ],
+        "predictedDigit": 4,
+        "actualNumber": 9,
+        "actualSize": "BIG",
+        "outcome": "LOSS",
+        "modelUsed": "34-Algo-Quant",
+        "confidence": 99,
+        "lesson": "L1 MISS on CHOPPY_MIXED: AI called SMALL, actual BIG(9) -> Adjust CHOPPY_MIXED weight",
+        "timestamp": 1796324638090
+      },
+      {
+        "period": "20261203100011136",
+        "gameMode": "1M",
+        "level": 1,
+        "regime": "MIRROR_PALINDROME",
+        "predictedSize": "SMALL",
+        "predictedPair": [
+          0,
+          2
+        ],
+        "predictedDigit": 2,
+        "actualNumber": 1,
+        "actualSize": "SMALL",
+        "outcome": "WIN",
+        "modelUsed": "34-Algo-Quant",
+        "confidence": 96,
+        "lesson": "L1 WIN on MIRROR_PALINDROME: AI SMALL matched SMALL(1)",
+        "timestamp": 1796324160999
+      },
+      {
+        "period": "20261203100011135",
+        "gameMode": "1M",
+        "level": 1,
+        "regime": "CHOPPY_MIXED",
+        "predictedSize": "SMALL",
+        "predictedPair": [
+          0,
+          2
+        ],
+        "predictedDigit": 2,
+        "actualNumber": 8,
+        "actualSize": "BIG",
+        "outcome": "LOSS",
+        "modelUsed": "34-Algo-Quant",
+        "confidence": 99,
+        "lesson": "L1 MISS on CHOPPY_MIXED: AI called SMALL, actual BIG(8) -> Adjust CHOPPY_MIXED weight",
+        "timestamp": 1796324118927
+      },
+      {
+        "period": "20261203100011132",
+        "gameMode": "1M",
+        "level": 1,
+        "regime": "CHOPPY_MIXED",
+        "predictedSize": "SMALL",
+        "predictedPair": [
+          1,
+          3
+        ],
+        "predictedDigit": 3,
+        "actualNumber": 2,
+        "actualSize": "SMALL",
+        "outcome": "WIN",
+        "modelUsed": "34-Algo-Quant",
+        "confidence": 96,
+        "lesson": "L1 WIN on CHOPPY_MIXED: AI SMALL matched SMALL(2)",
+        "timestamp": 1796323918093
+      }
+    ],
+    "gpt61CallsAttempted": 14,
+    "gpt61CallsSucceeded": 0,
+    "gpt61TokensUsed": 0,
+    "gpt61LastLatencyMs": 886,
+    "gpt61LastHttpStatus": 403,
+    "gpt61LastError": "HTTP 403: XingChi blocks web servers/SDKs (only permits desktop coding tools: Codex, OpenCode, Cursor, Claude Code). Fallback AI active.",
+    "gpt61LastCallAt": 1796375120074,
+    "gpt61LastSuccessAt": null,
+    "geminiCallsAttempted": 2,
+    "geminiCallsSucceeded": 2,
+    "geminiLastModel": "gemini-3.1-flash-lite",
+    "geminiLastLatencyMs": 4526,
+    "geminiLastError": null,
+    "geminiLastCallAt": 1796376209029,
+    "geminiLastSuccessAt": 1796376209029
+  },
+  "30S": {
+    "mode": "30S",
+    "bootstrapDrawsCount": 2697,
+    "lastBootstrappedAt": 1796376006886,
+    "streakStats": [
+      {
+        "bucket": "1x",
+        "continueCount": 663,
+        "cutCount": 708,
+        "total": 1371,
+        "continuePct": 48.4
+      },
+      {
+        "bucket": "2x",
+        "continueCount": 338,
+        "cutCount": 325,
+        "total": 663,
+        "continuePct": 51
+      },
+      {
+        "bucket": "3x",
+        "continueCount": 167,
+        "cutCount": 171,
+        "total": 338,
+        "continuePct": 49.4
+      },
+      {
+        "bucket": "4x",
+        "continueCount": 79,
+        "cutCount": 88,
+        "total": 167,
+        "continuePct": 47.3
+      },
+      {
+        "bucket": "5x+",
+        "continueCount": 78,
+        "cutCount": 79,
+        "total": 157,
+        "continuePct": 49.7
+      }
+    ],
+    "topGrams": [
+      {
+        "pattern": "BSS",
+        "bigNext": 147,
+        "smallNext": 189,
+        "total": 336,
+        "favored": "SMALL",
+        "winRatePct": 56.3
+      },
+      {
+        "pattern": "BBB",
+        "bigNext": 128,
+        "smallNext": 167,
+        "total": 295,
+        "favored": "SMALL",
+        "winRatePct": 56.6
+      },
+      {
+        "pattern": "SSS",
+        "bigNext": 171,
+        "smallNext": 196,
+        "total": 367,
+        "favored": "SMALL",
+        "winRatePct": 53.4
+      },
+      {
+        "pattern": "BSSS",
+        "bigNext": 70,
+        "smallNext": 101,
+        "total": 171,
+        "favored": "SMALL",
+        "winRatePct": 59.1
+      },
+      {
+        "pattern": "BBBS",
+        "bigNext": 73,
+        "smallNext": 94,
+        "total": 167,
+        "favored": "SMALL",
+        "winRatePct": 56.3
+      },
+      {
+        "pattern": "SBSS",
+        "bigNext": 103,
+        "smallNext": 85,
+        "total": 188,
+        "favored": "BIG",
+        "winRatePct": 54.8
+      },
+      {
+        "pattern": "SSSB",
+        "bigNext": 77,
+        "smallNext": 94,
+        "total": 171,
+        "favored": "SMALL",
+        "winRatePct": 55
+      },
+      {
+        "pattern": "BBSB",
+        "bigNext": 96,
+        "smallNext": 81,
+        "total": 177,
+        "favored": "BIG",
+        "winRatePct": 54.2
+      },
+      {
+        "pattern": "BBBB",
+        "bigNext": 55,
+        "smallNext": 73,
+        "total": 128,
+        "favored": "SMALL",
+        "winRatePct": 57
+      },
+      {
+        "pattern": "SSBS",
+        "bigNext": 78,
+        "smallNext": 91,
+        "total": 169,
+        "favored": "SMALL",
+        "winRatePct": 53.8
+      },
+      {
+        "pattern": "BSBB",
+        "bigNext": 86,
+        "smallNext": 72,
+        "total": 158,
+        "favored": "BIG",
+        "winRatePct": 54.4
+      },
+      {
+        "pattern": "SBBS",
+        "bigNext": 72,
+        "smallNext": 86,
+        "total": 158,
+        "favored": "SMALL",
+        "winRatePct": 54.4
+      },
+      {
+        "pattern": "BSSB",
+        "bigNext": 77,
+        "smallNext": 88,
+        "total": 165,
+        "favored": "SMALL",
+        "winRatePct": 53.3
+      },
+      {
+        "pattern": "BSSSS",
+        "bigNext": 38,
+        "smallNext": 56,
+        "total": 94,
+        "favored": "SMALL",
+        "winRatePct": 59.6
+      },
+      {
+        "pattern": "SSSBB",
+        "bigNext": 31,
+        "smallNext": 49,
+        "total": 80,
+        "favored": "SMALL",
+        "winRatePct": 61.3
+      },
+      {
+        "pattern": "SBBBS",
+        "bigNext": 54,
+        "smallNext": 40,
+        "total": 94,
+        "favored": "BIG",
+        "winRatePct": 57.4
+      },
+      {
+        "pattern": "SBSSB",
+        "bigNext": 51,
+        "smallNext": 37,
+        "total": 88,
+        "favored": "BIG",
+        "winRatePct": 58
+      },
+      {
+        "pattern": "BBSBB",
+        "bigNext": 50,
+        "smallNext": 36,
+        "total": 86,
+        "favored": "BIG",
+        "winRatePct": 58.1
+      },
+      {
+        "pattern": "BBBSS",
+        "bigNext": 28,
+        "smallNext": 43,
+        "total": 71,
+        "favored": "SMALL",
+        "winRatePct": 60.6
+      },
+      {
+        "pattern": "SBBBSB",
+        "bigNext": 33,
+        "smallNext": 18,
+        "total": 51,
+        "favored": "BIG",
+        "winRatePct": 64.7
+      },
+      {
+        "pattern": "BSSSB",
+        "bigNext": 32,
+        "smallNext": 45,
+        "total": 77,
+        "favored": "SMALL",
+        "winRatePct": 58.4
+      },
+      {
+        "pattern": "SSSSS",
+        "bigNext": 46,
+        "smallNext": 56,
+        "total": 102,
+        "favored": "SMALL",
+        "winRatePct": 54.9
+      },
+      {
+        "pattern": "SSSSSS",
+        "bigNext": 21,
+        "smallNext": 35,
+        "total": 56,
+        "favored": "SMALL",
+        "winRatePct": 62.5
+      },
+      {
+        "pattern": "BSSBS",
+        "bigNext": 34,
+        "smallNext": 44,
+        "total": 78,
+        "favored": "SMALL",
+        "winRatePct": 56.4
+      },
+      {
+        "pattern": "SSBSS",
+        "bigNext": 38,
+        "smallNext": 47,
+        "total": 85,
+        "favored": "SMALL",
+        "winRatePct": 55.3
+      },
+      {
+        "pattern": "BSBBS",
+        "bigNext": 41,
+        "smallNext": 31,
+        "total": 72,
+        "favored": "BIG",
+        "winRatePct": 56.9
+      },
+      {
+        "pattern": "BSSSBS",
+        "bigNext": 17,
+        "smallNext": 29,
+        "total": 46,
+        "favored": "SMALL",
+        "winRatePct": 63
+      },
+      {
+        "pattern": "SBBSS",
+        "bigNext": 34,
+        "smallNext": 43,
+        "total": 77,
+        "favored": "SMALL",
+        "winRatePct": 55.8
+      }
+    ],
+    "digitHotTransitions": {
+      "0": [
+        {
+          "digit": 6,
+          "count": 43,
+          "pct": 15.4
+        },
+        {
+          "digit": 3,
+          "count": 39,
+          "pct": 13.9
+        },
+        {
+          "digit": 4,
+          "count": 30,
+          "pct": 10.7
+        },
+        {
+          "digit": 1,
+          "count": 29,
+          "pct": 10.4
+        }
+      ],
+      "1": [
+        {
+          "digit": 5,
+          "count": 36,
+          "pct": 12.7
+        },
+        {
+          "digit": 8,
+          "count": 34,
+          "pct": 12
+        },
+        {
+          "digit": 2,
+          "count": 33,
+          "pct": 11.6
+        },
+        {
+          "digit": 3,
+          "count": 32,
+          "pct": 11.3
+        }
+      ],
+      "2": [
+        {
+          "digit": 3,
+          "count": 37,
+          "pct": 13.7
+        },
+        {
+          "digit": 5,
+          "count": 33,
+          "pct": 12.2
+        },
+        {
+          "digit": 6,
+          "count": 30,
+          "pct": 11.1
+        },
+        {
+          "digit": 0,
+          "count": 29,
+          "pct": 10.7
+        }
+      ],
+      "3": [
+        {
+          "digit": 1,
+          "count": 42,
+          "pct": 14.2
+        },
+        {
+          "digit": 3,
+          "count": 41,
+          "pct": 13.9
+        },
+        {
+          "digit": 7,
+          "count": 30,
+          "pct": 10.2
+        },
+        {
+          "digit": 0,
+          "count": 29,
+          "pct": 9.8
+        }
+      ],
+      "4": [
+        {
+          "digit": 9,
+          "count": 33,
+          "pct": 12.7
+        },
+        {
+          "digit": 1,
+          "count": 32,
+          "pct": 12.3
+        },
+        {
+          "digit": 4,
+          "count": 30,
+          "pct": 11.5
+        },
+        {
+          "digit": 2,
+          "count": 29,
+          "pct": 11.2
+        }
+      ],
+      "5": [
+        {
+          "digit": 3,
+          "count": 33,
+          "pct": 12.5
+        },
+        {
+          "digit": 5,
+          "count": 29,
+          "pct": 11
+        },
+        {
+          "digit": 4,
+          "count": 28,
+          "pct": 10.6
+        },
+        {
+          "digit": 9,
+          "count": 28,
+          "pct": 10.6
+        }
+      ],
+      "6": [
+        {
+          "digit": 0,
+          "count": 40,
+          "pct": 14.7
+        },
+        {
+          "digit": 5,
+          "count": 30,
+          "pct": 11
+        },
+        {
+          "digit": 1,
+          "count": 29,
+          "pct": 10.7
+        },
+        {
+          "digit": 7,
+          "count": 29,
+          "pct": 10.7
+        }
+      ],
+      "7": [
+        {
+          "digit": 4,
+          "count": 40,
+          "pct": 14.8
+        },
+        {
+          "digit": 0,
+          "count": 33,
+          "pct": 12.2
+        },
+        {
+          "digit": 1,
+          "count": 31,
+          "pct": 11.4
+        },
+        {
+          "digit": 7,
+          "count": 31,
+          "pct": 11.4
+        }
+      ],
+      "8": [
+        {
+          "digit": 2,
+          "count": 35,
+          "pct": 14.7
+        },
+        {
+          "digit": 0,
+          "count": 28,
+          "pct": 11.8
+        },
+        {
+          "digit": 6,
+          "count": 28,
+          "pct": 11.8
+        },
+        {
+          "digit": 4,
+          "count": 25,
+          "pct": 10.5
+        }
+      ],
+      "9": [
+        {
+          "digit": 7,
+          "count": 37,
+          "pct": 14.1
+        },
+        {
+          "digit": 0,
+          "count": 31,
+          "pct": 11.8
+        },
+        {
+          "digit": 1,
+          "count": 31,
+          "pct": 11.8
+        },
+        {
+          "digit": 2,
+          "count": 31,
+          "pct": 11.8
+        }
+      ]
+    },
+    "totalTrades": 84,
+    "wins": 45,
+    "losses": 39,
+    "jackpots": 10,
+    "l1Wins": 22,
+    "l2Wins": 14,
+    "l3Wins": 5,
+    "l4Wins": 3,
+    "l5Wins": 1,
+    "lossesOverL3": 5,
+    "gpt61Wins": 3,
+    "gpt61Total": 5,
+    "geminiWins": 32,
+    "geminiTotal": 54,
+    "byRegime": {
+      "CHOPPY_MIXED": {
+        "wins": 13,
+        "jackpots": 2,
+        "losses": 13,
+        "total": 26,
+        "winRatePct": 50
+      },
+      "ZIGZAG_4+": {
+        "wins": 8,
+        "jackpots": 2,
+        "losses": 5,
+        "total": 13,
+        "winRatePct": 61.5
+      },
+      "MIRROR_PALINDROME": {
+        "wins": 4,
+        "jackpots": 1,
+        "losses": 5,
+        "total": 9,
+        "winRatePct": 44.4
+      },
+      "DRAGON_3+": {
+        "wins": 12,
+        "jackpots": 3,
+        "losses": 9,
+        "total": 21,
+        "winRatePct": 57.1
+      },
+      "ONE_CUT_AFTER_DRAGON": {
+        "wins": 4,
+        "jackpots": 1,
+        "losses": 4,
+        "total": 8,
+        "winRatePct": 50
+      },
+      "PAIR_2_2": {
+        "wins": 4,
+        "jackpots": 1,
+        "losses": 3,
+        "total": 7,
+        "winRatePct": 57.1
+      }
+    },
+    "learnedRules": [
+      "In PAIR_2_2 regimes, if Quant ensemble > 60% indicates SMALL after a 2-streak BIG, prioritize the 3-10 Matrix reversal over streak continuity.",
+      "In CHOPPY_MIXED regimes with sub-50% BIG bias, prioritize Quant majority call over historical N-gram streak continuity.",
+      "During active 6x+ streaks, override all secondary root-flip entropy in favor of the active Dragon-ride logic.",
+      "During active 5x+ streaks, never shift to counter-trend indicators regardless of entropy levels.",
+      "When Current Streak >= 4, prioritize Dragon momentum over secondary digital-root flip probabilities to sustain U2/U3 success.",
+      "Always prioritize the active Dragon streak ride (Current >= 3) to prevent early reversal losses in high-drift regimes.",
+      "For 2x SMALL streaks in mirror regimes, prioritize 3-10 Matrix L8 over N-gram continuity when ensemble confidence >85%.",
+      "In CHOPPY_MIXED regimes with <50% BIG bias, favor the Quant ensemble majority call over N-gram continuity to bypass persistent symmetry traps.",
+      "Maintain 2x SMALL streak stability by utilizing Quant ensemble majority consensus (>60%) rather than pure historical streak-length continuity.",
+      "Bypass streak continuation in ZIGZAG_4+ regimes, enforcing reversals to high-probability digits (3, 5) when Quant ensemble confidence exceeds 85%.",
+      "Prioritize high-confidence N-gram triggers (SBSS->BIG, BSSS->SMALL) to override weak 1x/2x momentum in CHOPPY_MIXED regimes.",
+      "In 1x streak regimes with high-entropy transitions, favor Quantitative ensemble consensus over historical N-gram streak-continuation heuristics.",
+      "Always honor the Dragon streak ride (Current Streak >= 3) to prevent early reversal losses in high-drift regimes.",
+      "For 2x SMALL streaks, utilize Quant ensemble majority consensus (>60%) rather than pure historical N-gram continuity to ensure stability.",
+      "In ZIGZAG_4+ regimes, bypass streak continuation and force reversal to high-probability digits (3, 5) when ensemble confidence >85%.",
+      "Prioritize N-Gram sequence triggers (SBSS->BIG, BSSS->SMALL) to override weak 1x/2x streak momentum in CHOPPY_MIXED regimes.",
+      "In ZIGZAG_4+ regimes, bypass streak continuation and favor high-probability reversal digits when ensemble confidence >85%.",
+      "When in CHOPPY_MIXED regime, prioritize Quant ensemble >80% consensus over streak-based momentum to effectively bypass symmetry-trap reversals.",
+      "In 2x SMALL streak, prioritize Quant ensemble majority (60%+) over individual N-Gram reversal signals to sustain under-2 stability.",
+      "In CHOPPY_MIXED regime with 1x streak, prioritize Quant ensemble consensus (>80%) over simple N-Gram continuity to ensure under-2 stability.",
+      "Apply momentum-following exclusively after a 4x streak length, contingent on maintaining 170K Quant ensemble precision for Under-2 stability.",
+      "In ZIGZAG_4+ regimes, bypass streak continuation and force reversal to high-probability digits (5, 7) when ensemble confidence exceeds 85%.",
+      "Prioritize N-Gram sequence triggers (SBSS->BIG, BSSS->SMALL) to override weak streak signals in CHOPPY_MIXED regimes and avoid symmetry traps.",
+      "In ZIGZAG_4+ regimes, override 1x streak signals by favoring high-probability reversal digits (5, 7) whenever Quant ensemble confidence exceeds 85%.",
+      "When streak length reaches 4x, switch to momentum-following (54.5% continuation edge) while maintaining Under-2 precision via the 170K Quant ensemble >60% threshold."
+    ],
+    "recentTrades": [
+      {
+        "period": "20261204100051127",
+        "gameMode": "30S",
+        "level": 1,
+        "regime": "CHOPPY_MIXED",
+        "predictedSize": "SMALL",
+        "predictedPair": [
+          1,
+          3
+        ],
+        "predictedDigit": 1,
+        "actualNumber": 8,
+        "actualSize": "BIG",
+        "outcome": "LOSS",
+        "modelUsed": "gemini-3.1-flash-lite",
+        "confidence": 97,
+        "lesson": "L1 MISS on CHOPPY_MIXED: AI called SMALL, actual BIG(8) -> Adjust CHOPPY_MIXED weight",
+        "memoryRuleLearned": "In CHOPPY_MIXED regimes with sub-50% BIG bias, prioritize Quant majority call over historical N-gram streak continuity.",
+        "timestamp": 1796376214818
+      },
+      {
+        "period": "20261204100051115",
+        "gameMode": "30S",
+        "level": 1,
+        "regime": "DRAGON_3+",
+        "predictedSize": "SMALL",
+        "predictedPair": [
+          1,
+          4
+        ],
+        "predictedDigit": 1,
+        "actualNumber": 1,
+        "actualSize": "SMALL",
+        "outcome": "JACKPOT",
+        "modelUsed": "gemini-3.1-flash-lite",
+        "confidence": 99,
+        "lesson": "L1 WIN on DRAGON_3+: AI SMALL matched SMALL(1)",
+        "memoryRuleLearned": "During active 6x+ streaks, override all secondary root-flip entropy in favor of the active Dragon-ride logic.",
+        "timestamp": 1796375850950
+      },
+      {
+        "period": "20261204100051114",
+        "gameMode": "30S",
+        "level": 1,
+        "regime": "DRAGON_3+",
+        "predictedSize": "SMALL",
+        "predictedPair": [
+          1,
+          4
+        ],
+        "predictedDigit": 4,
+        "actualNumber": 4,
+        "actualSize": "SMALL",
+        "outcome": "JACKPOT",
+        "modelUsed": "gemini-3.1-flash-lite",
+        "confidence": 99,
+        "lesson": "L1 WIN on DRAGON_3+: AI SMALL matched SMALL(4)",
+        "memoryRuleLearned": "During active 5x+ streaks, never shift to counter-trend indicators regardless of entropy levels.",
+        "timestamp": 1796375820537
+      },
+      {
+        "period": "20261204100051113",
+        "gameMode": "30S",
+        "level": 1,
+        "regime": "DRAGON_3+",
+        "predictedSize": "SMALL",
+        "predictedPair": [
+          1,
+          2
+        ],
+        "predictedDigit": 2,
+        "actualNumber": 4,
+        "actualSize": "SMALL",
+        "outcome": "WIN",
+        "modelUsed": "gemini-3.1-flash-lite",
+        "confidence": 99,
+        "lesson": "L1 WIN on DRAGON_3+: AI SMALL matched SMALL(4)",
+        "memoryRuleLearned": "When Current Streak >= 4, prioritize Dragon momentum over secondary digital-root flip probabilities to sustain U2/U3 success.",
+        "timestamp": 1796375791184
+      },
+      {
+        "period": "20261204100051112",
+        "gameMode": "30S",
+        "level": 1,
+        "regime": "DRAGON_3+",
+        "predictedSize": "SMALL",
+        "predictedPair": [
+          1,
+          3
+        ],
+        "predictedDigit": 3,
+        "actualNumber": 4,
+        "actualSize": "SMALL",
+        "outcome": "WIN",
+        "modelUsed": "gemini-3.1-flash-lite",
+        "confidence": 96,
+        "lesson": "L1 WIN on DRAGON_3+: AI SMALL matched SMALL(4)",
+        "memoryRuleLearned": "Always prioritize the active Dragon streak ride (Current >= 3) to prevent early reversal losses in high-drift regimes.",
+        "timestamp": 1796375761402
+      },
+      {
+        "period": "20261204100051111",
+        "gameMode": "30S",
+        "level": 2,
+        "regime": "MIRROR_PALINDROME",
+        "predictedSize": "SMALL",
+        "predictedPair": [
+          1,
+          3
+        ],
+        "predictedDigit": 3,
+        "actualNumber": 2,
+        "actualSize": "SMALL",
+        "outcome": "WIN",
+        "modelUsed": "gemini-3.1-flash-lite",
+        "confidence": 96,
+        "lesson": "L2 WIN on MIRROR_PALINDROME: AI SMALL matched SMALL(2)",
+        "memoryRuleLearned": "For 2x SMALL streaks in mirror regimes, prioritize 3-10 Matrix L8 over N-gram continuity when ensemble confidence >85%.",
+        "timestamp": 1796375729702
+      },
+      {
+        "period": "20261204100051110",
+        "gameMode": "30S",
+        "level": 1,
+        "regime": "CHOPPY_MIXED",
+        "predictedSize": "BIG",
+        "predictedPair": [
+          6,
+          8
+        ],
+        "predictedDigit": 6,
+        "actualNumber": 3,
+        "actualSize": "SMALL",
+        "outcome": "LOSS",
+        "modelUsed": "gemini-3.1-flash-lite",
+        "confidence": 96,
+        "lesson": "L1 MISS on CHOPPY_MIXED: AI called BIG, actual SMALL(3) -> Adjust CHOPPY_MIXED weight",
+        "memoryRuleLearned": "In CHOPPY_MIXED regimes with <50% BIG bias, favor the Quant ensemble majority call over N-gram continuity to bypass persistent symmetry traps.",
+        "timestamp": 1796375700431
+      },
+      {
+        "period": "20261204100051109",
+        "gameMode": "30S",
+        "level": 2,
+        "regime": "ONE_CUT_AFTER_DRAGON",
+        "predictedSize": "SMALL",
+        "predictedPair": [
+          1,
+          3
+        ],
+        "predictedDigit": 1,
+        "actualNumber": 3,
+        "actualSize": "SMALL",
+        "outcome": "WIN",
+        "modelUsed": "gemini-3.1-flash-lite",
+        "confidence": 99,
+        "lesson": "L2 WIN on ONE_CUT_AFTER_DRAGON: AI SMALL matched SMALL(3)",
+        "memoryRuleLearned": "In 1x streak regimes with high-entropy transitions, favor Quantitative ensemble consensus over historical N-gram streak-continuation heuristics.",
+        "timestamp": 1796375671178
+      },
+      {
+        "period": "20261204100051108",
+        "gameMode": "30S",
+        "level": 1,
+        "regime": "DRAGON_3+",
+        "predictedSize": "SMALL",
+        "predictedPair": [
+          1,
+          3
+        ],
+        "predictedDigit": 3,
+        "actualNumber": 8,
+        "actualSize": "BIG",
+        "outcome": "LOSS",
+        "modelUsed": "gemini-3.1-flash-lite",
+        "confidence": 99,
+        "lesson": "L1 MISS on DRAGON_3+: AI called SMALL, actual BIG(8) -> Adjust DRAGON_3+ weight",
+        "memoryRuleLearned": "Always honor the Dragon streak ride (Current Streak >= 3) to prevent early reversal losses in high-drift regimes.",
+        "timestamp": 1796375639352
+      },
+      {
+        "period": "20261204100051107",
+        "gameMode": "30S",
+        "level": 2,
+        "regime": "CHOPPY_MIXED",
+        "predictedSize": "SMALL",
+        "predictedPair": [
+          2,
+          3
+        ],
+        "predictedDigit": 3,
+        "actualNumber": 1,
+        "actualSize": "SMALL",
+        "outcome": "WIN",
+        "modelUsed": "gpt-6.1-sol",
+        "confidence": 96,
+        "lesson": "L2 WIN on CHOPPY_MIXED: AI SMALL matched SMALL(1)",
+        "timestamp": 1796375609979
+      },
+      {
+        "period": "20261204100051106",
+        "gameMode": "30S",
+        "level": 1,
+        "regime": "ZIGZAG_4+",
+        "predictedSize": "BIG",
+        "predictedPair": [
+          5,
+          6
+        ],
+        "predictedDigit": 5,
+        "actualNumber": 4,
+        "actualSize": "SMALL",
+        "outcome": "LOSS",
+        "modelUsed": "gpt-6.1-sol",
+        "confidence": 96,
+        "lesson": "L1 MISS on ZIGZAG_4+: AI called BIG, actual SMALL(4) -> Adjust ZIGZAG_4+ weight",
+        "timestamp": 1796375580234
+      },
+      {
+        "period": "20261204100051105",
+        "gameMode": "30S",
+        "level": 1,
+        "regime": "ZIGZAG_4+",
+        "predictedSize": "SMALL",
+        "predictedPair": [
+          1,
+          2
+        ],
+        "predictedDigit": 1,
+        "actualNumber": 2,
+        "actualSize": "SMALL",
+        "outcome": "WIN",
+        "modelUsed": "gemini-3.1-flash-lite",
+        "confidence": 99,
+        "lesson": "L1 WIN on ZIGZAG_4+: AI SMALL matched SMALL(2)",
+        "memoryRuleLearned": "In ZIGZAG_4+ regimes, bypass streak continuation and favor high-probability reversal digits when ensemble confidence >85%.",
+        "timestamp": 1796375550560
+      },
+      {
+        "period": "20261204100051104",
+        "gameMode": "30S",
+        "level": 1,
+        "regime": "CHOPPY_MIXED",
+        "predictedSize": "BIG",
+        "predictedPair": [
+          6,
+          8
+        ],
+        "predictedDigit": 6,
+        "actualNumber": 9,
+        "actualSize": "BIG",
+        "outcome": "WIN",
+        "modelUsed": "gpt-6.1-sol",
+        "confidence": 99,
+        "lesson": "L1 WIN on CHOPPY_MIXED: AI BIG matched BIG(9)",
+        "timestamp": 1796375519566
+      },
+      {
+        "period": "20261204100051103",
+        "gameMode": "30S",
+        "level": 2,
+        "regime": "CHOPPY_MIXED",
+        "predictedSize": "SMALL",
+        "predictedPair": [
+          1,
+          3
+        ],
+        "predictedDigit": 1,
+        "actualNumber": 0,
+        "actualSize": "SMALL",
+        "outcome": "WIN",
+        "modelUsed": "gemini-3.1-flash-lite",
+        "confidence": 99,
+        "lesson": "L2 WIN on CHOPPY_MIXED: AI SMALL matched SMALL(0)",
+        "memoryRuleLearned": "When in CHOPPY_MIXED regime, prioritize Quant ensemble >80% consensus over streak-based momentum to effectively bypass symmetry-trap reversals.",
+        "timestamp": 1796375490116
+      },
+      {
+        "period": "20261204100051102",
+        "gameMode": "30S",
+        "level": 1,
+        "regime": "MIRROR_PALINDROME",
+        "predictedSize": "SMALL",
+        "predictedPair": [
+          1,
+          3
+        ],
+        "predictedDigit": 3,
+        "actualNumber": 6,
+        "actualSize": "BIG",
+        "outcome": "LOSS",
+        "modelUsed": "gemini-3.1-flash-lite",
+        "confidence": 99,
+        "lesson": "L1 MISS on MIRROR_PALINDROME: AI called SMALL, actual BIG(6) -> Adjust MIRROR_PALINDROME weight",
+        "memoryRuleLearned": "In 2x SMALL streak, prioritize Quant ensemble majority (60%+) over individual N-Gram reversal signals to sustain under-2 stability.",
+        "timestamp": 1796375460515
+      },
+      {
+        "period": "20261204100051101",
+        "gameMode": "30S",
+        "level": 1,
+        "regime": "CHOPPY_MIXED",
+        "predictedSize": "SMALL",
+        "predictedPair": [
+          1,
+          3
+        ],
+        "predictedDigit": 1,
+        "actualNumber": 3,
+        "actualSize": "SMALL",
+        "outcome": "WIN",
+        "modelUsed": "gemini-3.1-flash-lite",
+        "confidence": 96,
+        "lesson": "L1 WIN on CHOPPY_MIXED: AI SMALL matched SMALL(3)",
+        "memoryRuleLearned": "In CHOPPY_MIXED regime with 1x streak, prioritize Quant ensemble consensus (>80%) over simple N-Gram continuity to ensure under-2 stability.",
+        "timestamp": 1796375430881
+      },
+      {
+        "period": "20261204100051100",
+        "gameMode": "30S",
+        "level": 1,
+        "regime": "PAIR_2_2",
+        "predictedSize": "SMALL",
+        "predictedPair": [
+          0,
+          2
+        ],
+        "predictedDigit": 2,
+        "actualNumber": 3,
+        "actualSize": "SMALL",
+        "outcome": "WIN",
+        "modelUsed": "gpt-6.1-sol",
+        "confidence": 96,
+        "lesson": "L1 WIN on PAIR_2_2: AI SMALL matched SMALL(3)",
+        "timestamp": 1796375401028
+      },
+      {
+        "period": "20261204100051085",
+        "gameMode": "30S",
+        "level": 2,
+        "regime": "CHOPPY_MIXED",
+        "predictedSize": "SMALL",
+        "predictedPair": [
+          2,
+          4
+        ],
+        "predictedDigit": 4,
+        "actualNumber": 1,
+        "actualSize": "SMALL",
+        "outcome": "WIN",
+        "modelUsed": "gemini-3.1-flash-lite",
+        "confidence": 96,
+        "lesson": "L2 WIN on CHOPPY_MIXED: AI SMALL matched SMALL(1)",
+        "memoryRuleLearned": "In CHOPPY_MIXED regime with 2x streak, 170K ensemble majority bias >60% signals immediate reversal trend break.",
+        "timestamp": 1796374952924
+      },
+      {
+        "period": "20261204100051084",
+        "gameMode": "30S",
+        "level": 1,
+        "regime": "ZIGZAG_4+",
+        "predictedSize": "BIG",
+        "predictedPair": [
+          5,
+          7
+        ],
+        "predictedDigit": 5,
+        "actualNumber": 4,
+        "actualSize": "SMALL",
+        "outcome": "LOSS",
+        "modelUsed": "gemini-3.1-flash-lite",
+        "confidence": 96,
+        "lesson": "L1 MISS on ZIGZAG_4+: AI called BIG, actual SMALL(4) -> Adjust ZIGZAG_4+ weight",
+        "memoryRuleLearned": "When Quant ensemble confidence >85% in ZIGZAG/CHOPPY regimes, favor high-probability reversal digits (5,7) over current 1x streak.",
+        "timestamp": 1796374919520
+      },
+      {
+        "period": "20261204100051083",
+        "gameMode": "30S",
+        "level": 1,
+        "regime": "CHOPPY_MIXED",
+        "predictedSize": "SMALL",
+        "predictedPair": [
+          1,
+          2
+        ],
+        "predictedDigit": 1,
+        "actualNumber": 2,
+        "actualSize": "SMALL",
+        "outcome": "WIN",
+        "modelUsed": "gemini-3.1-flash-lite",
+        "confidence": 99,
+        "lesson": "L1 WIN on CHOPPY_MIXED: AI SMALL matched SMALL(2)",
+        "memoryRuleLearned": "In CHOPPY_MIXED regimes with 1x streak, override streak with Quant ensemble consensus >85% to mitigate symmetry trap losses.",
+        "timestamp": 1796374891268
+      },
+      {
+        "period": "20261204100051082",
+        "gameMode": "30S",
+        "level": 4,
+        "regime": "CHOPPY_MIXED",
+        "predictedSize": "BIG",
+        "predictedPair": [
+          5,
+          8
+        ],
+        "predictedDigit": 8,
+        "actualNumber": 9,
+        "actualSize": "BIG",
+        "outcome": "WIN",
+        "modelUsed": "gemini-3.1-flash-lite",
+        "confidence": 96,
+        "lesson": "L4 WIN on CHOPPY_MIXED: AI BIG matched BIG(9)",
+        "memoryRuleLearned": "In CHOPPY_MIXED with 1x streak, if Quant ensemble confidence >85%, override streak and favor Quant direction to prevent L4 symmetry failure.",
+        "timestamp": 1796374858954
+      },
+      {
+        "period": "20261204100051067",
+        "gameMode": "30S",
+        "level": 3,
+        "regime": "CHOPPY_MIXED",
+        "predictedSize": "BIG",
+        "predictedPair": [
+          6,
+          8
+        ],
+        "predictedDigit": 6,
+        "actualNumber": 4,
+        "actualSize": "SMALL",
+        "outcome": "LOSS",
+        "modelUsed": "gemini-3.1-flash-lite",
+        "confidence": 96,
+        "lesson": "L3 MISS on CHOPPY_MIXED: AI called BIG, actual SMALL(4) -> Adjust CHOPPY_MIXED weight",
+        "memoryRuleLearned": "In CHOPPY_MIXED with 1x streak, if 170K Quant ensemble confidence >85%, prioritize Quant bias over N-Gram reversal for Under-2 stability.",
+        "timestamp": 1796374409283
+      },
+      {
+        "period": "20261204100051066",
+        "gameMode": "30S",
+        "level": 2,
+        "regime": "PAIR_2_2",
+        "predictedSize": "BIG",
+        "predictedPair": [
+          6,
+          8
+        ],
+        "predictedDigit": 6,
+        "actualNumber": 2,
+        "actualSize": "SMALL",
+        "outcome": "LOSS",
+        "modelUsed": "gemini-3.1-flash-lite",
+        "confidence": 96,
+        "lesson": "L2 MISS on PAIR_2_2: AI called BIG, actual SMALL(2) -> Adjust PAIR_2_2 weight",
+        "memoryRuleLearned": "Always ride active 2x streaks when Quant bias >60% and 3-10 Matrix consensus >85% to maintain Under-2 precision.",
+        "timestamp": 1796374381411
+      },
+      {
+        "period": "20261204100051065",
+        "gameMode": "30S",
+        "level": 1,
+        "regime": "CHOPPY_MIXED",
+        "predictedSize": "SMALL",
+        "predictedPair": [
+          1,
+          2
+        ],
+        "predictedDigit": 1,
+        "actualNumber": 5,
+        "actualSize": "BIG",
+        "outcome": "LOSS",
+        "modelUsed": "gemini-3.1-flash-lite",
+        "confidence": 99,
+        "lesson": "L1 MISS on CHOPPY_MIXED: AI called SMALL, actual BIG(5) -> Adjust CHOPPY_MIXED weight",
+        "memoryRuleLearned": "In CHOPPY_MIXED regimes, 170K Quant ensemble signal >80% overrides 1x streak momentum to prevent symmetry-trap losses.",
+        "timestamp": 1796374349596
+      },
+      {
+        "period": "20261204100051064",
+        "gameMode": "30S",
+        "level": 2,
+        "regime": "MIRROR_PALINDROME",
+        "predictedSize": "BIG",
+        "predictedPair": [
+          6,
+          9
+        ],
+        "predictedDigit": 6,
+        "actualNumber": 6,
+        "actualSize": "BIG",
+        "outcome": "JACKPOT",
+        "modelUsed": "gemini-3.1-flash-lite",
+        "confidence": 96,
+        "lesson": "L2 WIN on MIRROR_PALINDROME: AI BIG matched BIG(6)",
+        "memoryRuleLearned": "When 170K Quant ensemble signals >80% reversal against active 2x SMALL streak, prioritize Quant bias to break symmetry trap.",
+        "timestamp": 1796374320298
+      },
+      {
+        "period": "20261204100051063",
+        "gameMode": "30S",
+        "level": 1,
+        "regime": "CHOPPY_MIXED",
+        "predictedSize": "BIG",
+        "predictedPair": [
+          6,
+          9
+        ],
+        "predictedDigit": 6,
+        "actualNumber": 0,
+        "actualSize": "SMALL",
+        "outcome": "LOSS",
+        "modelUsed": "gemini-3.1-flash-lite",
+        "confidence": 96,
+        "lesson": "L1 MISS on CHOPPY_MIXED: AI called BIG, actual SMALL(0) -> Adjust CHOPPY_MIXED weight",
+        "memoryRuleLearned": "In CHOPPY_MIXED regimes with 1x streak, prioritize the 170K Quant ensemble signal over N-Gram reversal indicators to maintain U2/U3 edge.",
+        "timestamp": 1796374289154
+      },
+      {
+        "period": "20261204100051062",
+        "gameMode": "30S",
+        "level": 2,
+        "regime": "ONE_CUT_AFTER_DRAGON",
+        "predictedSize": "SMALL",
+        "predictedPair": [
+          0,
+          2
+        ],
+        "predictedDigit": 2,
+        "actualNumber": 4,
+        "actualSize": "SMALL",
+        "outcome": "WIN",
+        "modelUsed": "gemini-3.1-flash-lite",
+        "confidence": 99,
+        "lesson": "L2 WIN on ONE_CUT_AFTER_DRAGON: AI SMALL matched SMALL(4)",
+        "memoryRuleLearned": "When 170K Quant bias exceeds 60% in a 1-Cut regime, prioritize the Matrix/Quant reversal signal even against current 1x streak momentum.",
+        "timestamp": 1796374259579
+      },
+      {
+        "period": "20261204100051061",
+        "gameMode": "30S",
+        "level": 1,
+        "regime": "DRAGON_3+",
+        "predictedSize": "SMALL",
+        "predictedPair": [
+          1,
+          3
+        ],
+        "predictedDigit": 3,
+        "actualNumber": 8,
+        "actualSize": "BIG",
+        "outcome": "LOSS",
+        "modelUsed": "gemini-3.1-flash-lite",
+        "confidence": 99,
+        "lesson": "L1 MISS on DRAGON_3+: AI called SMALL, actual BIG(8) -> Adjust DRAGON_3+ weight",
+        "memoryRuleLearned": "When 3+ DRAGON streak is active, prioritize riding the streak regardless of short-term N-Gram reversal indicators to maximize under-2 precision.",
+        "timestamp": 1796374228517
+      },
+      {
+        "period": "20261204100051060",
+        "gameMode": "30S",
+        "level": 1,
+        "regime": "CHOPPY_MIXED",
+        "predictedSize": "SMALL",
+        "predictedPair": [
+          1,
+          3
+        ],
+        "predictedDigit": 3,
+        "actualNumber": 2,
+        "actualSize": "SMALL",
+        "outcome": "WIN",
+        "modelUsed": "gemini-3.1-flash-lite",
+        "confidence": 96,
+        "lesson": "L1 WIN on CHOPPY_MIXED: AI SMALL matched SMALL(2)",
+        "memoryRuleLearned": "When Current Streak is 2x SMALL and 170K Quant bias > 60%, prioritize streak continuation over CHOPPY_MIXED reversal signals.",
+        "timestamp": 1796374199623
+      },
+      {
+        "period": "20261204100051059",
+        "gameMode": "30S",
+        "level": 1,
+        "regime": "ZIGZAG_4+",
+        "predictedSize": "SMALL",
+        "predictedPair": [
+          0,
+          3
+        ],
+        "predictedDigit": 0,
+        "actualNumber": 2,
+        "actualSize": "SMALL",
+        "outcome": "WIN",
+        "modelUsed": "gemini-3.1-flash-lite",
+        "confidence": 96,
+        "lesson": "L1 WIN on ZIGZAG_4+: AI SMALL matched SMALL(2)",
+        "memoryRuleLearned": "When ZIGZAG_4+ active and 170K Quant ensemble signals reversal via >87% confidence, prioritize BIG/SMALL flip regardless of short-term 1x streak.",
+        "timestamp": 1796374169719
+      },
+      {
+        "period": "20261204100051058",
+        "gameMode": "30S",
+        "level": 1,
+        "regime": "ZIGZAG_4+",
+        "predictedSize": "SMALL",
+        "predictedPair": [
+          2,
+          4
+        ],
+        "predictedDigit": 4,
+        "actualNumber": 2,
+        "actualSize": "SMALL",
+        "outcome": "WIN",
+        "modelUsed": "gemini-3.1-flash-lite",
+        "confidence": 96,
+        "lesson": "L1 WIN on ZIGZAG_4+: AI SMALL matched SMALL(2)",
+        "memoryRuleLearned": "In ZIGZAG_4+ regime, when 170K Quant consensus aligns with 84%+ Algorithm lock, strictly follow the Quant direction to avoid 1x-streak trap.",
+        "timestamp": 1796374140132
+      },
+      {
+        "period": "20261204100051057",
+        "gameMode": "30S",
+        "level": 1,
+        "regime": "ZIGZAG_4+",
+        "predictedSize": "BIG",
+        "predictedPair": [
+          5,
+          8
+        ],
+        "predictedDigit": 5,
+        "actualNumber": 7,
+        "actualSize": "BIG",
+        "outcome": "WIN",
+        "modelUsed": "gemini-4-hydrogen",
+        "confidence": 96,
+        "lesson": "L1 WIN on ZIGZAG_4+: AI BIG matched BIG(7)",
+        "memoryRuleLearned": "In ZIGZAG_4+ L1 after 1x SMALL, ride the zigzag flip to BIG when 31/34 Algos and 170K Quant align.",
+        "timestamp": 1796374110517
+      },
+      {
+        "period": "20261204100051056",
+        "gameMode": "30S",
+        "level": 1,
+        "regime": "CHOPPY_MIXED",
+        "predictedSize": "SMALL",
+        "predictedPair": [
+          1,
+          3
+        ],
+        "predictedDigit": 1,
+        "actualNumber": 1,
+        "actualSize": "SMALL",
+        "outcome": "JACKPOT",
+        "modelUsed": "gemini-3.1-flash-lite",
+        "confidence": 96,
+        "lesson": "L1 WIN on CHOPPY_MIXED: AI SMALL matched SMALL(1)",
+        "memoryRuleLearned": "When regime is CHOPPY_MIXED and signal is SURESHOT_LOCK, ignore active 1x-streak momentum to favor the higher-probability 170K Quant ensemble.",
+        "timestamp": 1796374079252
+      },
+      {
+        "period": "20261204100051055",
+        "gameMode": "30S",
+        "level": 4,
+        "regime": "ONE_CUT_AFTER_DRAGON",
+        "predictedSize": "BIG",
+        "predictedPair": [
+          5,
+          8
+        ],
+        "predictedDigit": 5,
+        "actualNumber": 9,
+        "actualSize": "BIG",
+        "outcome": "WIN",
+        "modelUsed": "gemini-3.1-flash-lite",
+        "confidence": 96,
+        "lesson": "L4 WIN on ONE_CUT_AFTER_DRAGON: AI BIG matched BIG(9)",
+        "memoryRuleLearned": "In STAIRCASE regime with Quant bias > 60%, ignore 1x-streak reversal N-Grams and follow Quant ensemble for high-confidence BIG/SMALL entry.",
+        "timestamp": 1796374050076
+      },
+      {
+        "period": "20261204100051054",
+        "gameMode": "30S",
+        "level": 3,
+        "regime": "DRAGON_3+",
+        "predictedSize": "BIG",
+        "predictedPair": [
+          7,
+          9
+        ],
+        "predictedDigit": 7,
+        "actualNumber": 1,
+        "actualSize": "SMALL",
+        "outcome": "LOSS",
+        "modelUsed": "gemini-3.1-flash-lite",
+        "confidence": 98,
+        "lesson": "L3 MISS on DRAGON_3+: AI called BIG, actual SMALL(1) -> Adjust DRAGON_3+ weight",
+        "memoryRuleLearned": "Always prioritize 3+ Dragon momentum over short-term N-Gram reversal signals in high-confidence matrix regimes.",
+        "timestamp": 1796374042010
+      },
+      {
+        "period": "20261204100051053",
+        "gameMode": "30S",
+        "level": 2,
+        "regime": "PAIR_2_2",
+        "predictedSize": "SMALL",
+        "predictedPair": [
+          0,
+          2
+        ],
+        "predictedDigit": 0,
+        "actualNumber": 5,
+        "actualSize": "BIG",
+        "outcome": "LOSS",
+        "modelUsed": "gemini-3.1-flash-lite",
+        "confidence": 96,
+        "lesson": "L2 MISS on PAIR_2_2: AI called SMALL, actual BIG(5) -> Adjust PAIR_2_2 weight",
+        "memoryRuleLearned": "In PAIR_2_2 STAIRCASE regimes, prioritize 170K Quant consensus over L1-short-term N-Gram reversal signals to ensure Under-2 precision.",
+        "timestamp": 1796373989072
+      },
+      {
+        "period": "20261204100051052",
+        "gameMode": "30S",
+        "level": 1,
+        "regime": "CHOPPY_MIXED",
+        "predictedSize": "SMALL",
+        "predictedPair": [
+          0,
+          4
+        ],
+        "predictedDigit": 4,
+        "actualNumber": 9,
+        "actualSize": "BIG",
+        "outcome": "LOSS",
+        "modelUsed": "gemini-4-hydrogen",
+        "confidence": 99,
+        "lesson": "L1 MISS on CHOPPY_MIXED: AI called SMALL, actual BIG(9) -> Adjust CHOPPY_MIXED weight",
+        "memoryRuleLearned": "In CHOPPY_MIXED L1 after 1x BIG(7), follow 94% SURESHOT_LOCK SMALL with [0,4] and 9X digit 4.",
+        "timestamp": 1796373959602
+      },
+      {
+        "period": "20261204100051051",
+        "gameMode": "30S",
+        "level": 2,
+        "regime": "MIRROR_PALINDROME",
+        "predictedSize": "BIG",
+        "predictedPair": [
+          5,
+          6
+        ],
+        "predictedDigit": 6,
+        "actualNumber": 7,
+        "actualSize": "BIG",
+        "outcome": "WIN",
+        "modelUsed": "gemini-3.1-flash-lite",
+        "confidence": 96,
+        "lesson": "L2 WIN on MIRROR_PALINDROME: AI BIG matched BIG(7)",
+        "memoryRuleLearned": "In STAIRCASE regime, 170K Quant Consensus favoring SMALL over 60% overrides conflicting N-Gram history to prevent reversal traps.",
+        "timestamp": 1796373930352
+      },
+      {
+        "period": "20261204100051050",
+        "gameMode": "30S",
+        "level": 1,
+        "regime": "MIRROR_PALINDROME",
+        "predictedSize": "BIG",
+        "predictedPair": [
+          6,
+          8
+        ],
+        "predictedDigit": 6,
+        "actualNumber": 0,
+        "actualSize": "SMALL",
+        "outcome": "LOSS",
+        "modelUsed": "gemini-3.1-flash-lite",
+        "confidence": 96,
+        "lesson": "L1 MISS on MIRROR_PALINDROME: AI called BIG, actual SMALL(0) -> Adjust MIRROR_PALINDROME weight",
+        "memoryRuleLearned": "In MIRROR_PALINDROME regimes, if 170K Quant ensemble aligns with Matrix L10 Symmetry, favor BIG/SMALL parity alignment over N-Gram short-term reversal.",
+        "timestamp": 1796373900726
+      },
+      {
+        "period": "20261204100051049",
+        "gameMode": "30S",
+        "level": 3,
+        "regime": "CHOPPY_MIXED",
+        "predictedSize": "SMALL",
+        "predictedPair": [
+          3,
+          4
+        ],
+        "predictedDigit": 3,
+        "actualNumber": 3,
+        "actualSize": "SMALL",
+        "outcome": "JACKPOT",
+        "modelUsed": "gemini-3.1-flash-lite",
+        "confidence": 96,
+        "lesson": "L3 WIN on CHOPPY_MIXED: AI SMALL matched SMALL(3)",
+        "memoryRuleLearned": "During STAIRCASE regimes, strictly ride 1x BIG streak with BIG prediction; prioritize matrix momentum over short-term historical digit frequency.",
+        "timestamp": 1796373870708
+      },
+      {
+        "period": "20261204100051048",
+        "gameMode": "30S",
+        "level": 2,
+        "regime": "CHOPPY_MIXED",
+        "predictedSize": "SMALL",
+        "predictedPair": [
+          1,
+          3
+        ],
+        "predictedDigit": 3,
+        "actualNumber": 5,
+        "actualSize": "BIG",
+        "outcome": "LOSS",
+        "modelUsed": "gemini-3.1-flash-lite",
+        "confidence": 99,
+        "lesson": "L2 MISS on CHOPPY_MIXED: AI called SMALL, actual BIG(5) -> Adjust CHOPPY_MIXED weight",
+        "memoryRuleLearned": "In CHOPPY_MIXED regimes with 2x streak, prioritize L2 momentum continuation following the 170K Quant Consensus to bypass reversal traps.",
+        "timestamp": 1796373841368
+      },
+      {
+        "period": "20261204100051047",
+        "gameMode": "30S",
+        "level": 1,
+        "regime": "ZIGZAG_4+",
+        "predictedSize": "BIG",
+        "predictedPair": [
+          5,
+          8
+        ],
+        "predictedDigit": 8,
+        "actualNumber": 2,
+        "actualSize": "SMALL",
+        "outcome": "LOSS",
+        "modelUsed": "gemini-4-hydrogen",
+        "confidence": 97,
+        "lesson": "L1 MISS on ZIGZAG_4+: AI called BIG, actual SMALL(2) -> Adjust ZIGZAG_4+ weight",
+        "memoryRuleLearned": "On L1 ZIGZAG_4+ after 1x SMALL with SURESHOT_LOCK and Matrix L9 aligned BIG, play BIG [5,8] with 9X digit 8.",
+        "timestamp": 1796373820228
+      },
+      {
+        "period": "20261204100051046",
+        "gameMode": "30S",
+        "level": 2,
+        "regime": "ZIGZAG_4+",
+        "predictedSize": "SMALL",
+        "predictedPair": [
+          0,
+          1
+        ],
+        "predictedDigit": 0,
+        "actualNumber": 1,
+        "actualSize": "SMALL",
+        "outcome": "WIN",
+        "modelUsed": "gemini-4-hydrogen",
+        "confidence": 99,
+        "lesson": "L2 WIN on ZIGZAG_4+: AI SMALL matched SMALL(1)",
+        "memoryRuleLearned": "On L2 ZIGZAG_4+ after 1x BIG with SURESHOT_LOCK and Matrix 3-10 aligned SMALL, play SMALL [0,1] with 9X digit 0.",
+        "timestamp": 1796373785039
+      },
+      {
+        "period": "20261204100051045",
+        "gameMode": "30S",
+        "level": 1,
+        "regime": "ZIGZAG_4+",
+        "predictedSize": "SMALL",
+        "predictedPair": [
+          2,
+          3
+        ],
+        "predictedDigit": 2,
+        "actualNumber": 6,
+        "actualSize": "BIG",
+        "outcome": "LOSS",
+        "modelUsed": "gemini-3.1-flash-lite",
+        "confidence": 96,
+        "lesson": "L1 MISS on ZIGZAG_4+: AI called SMALL, actual BIG(6) -> Adjust ZIGZAG_4+ weight",
+        "memoryRuleLearned": "During 1x SMALL streak in ZIGZAG_4+ regime, align with 170K Quant Consensus if >=60% to bypass false reversal traps.",
+        "timestamp": 1796373750635
+      },
+      {
+        "period": "20261204100051044",
+        "gameMode": "30S",
+        "level": 2,
+        "regime": "ZIGZAG_4+",
+        "predictedSize": "SMALL",
+        "predictedPair": [
+          1,
+          2
+        ],
+        "predictedDigit": 1,
+        "actualNumber": 1,
+        "actualSize": "SMALL",
+        "outcome": "JACKPOT",
+        "modelUsed": "gemini-3.1-flash-lite",
+        "confidence": 99,
+        "lesson": "L2 WIN on ZIGZAG_4+: AI SMALL matched SMALL(1)",
+        "memoryRuleLearned": "During 1x BIG streak in ZIGZAG_4+ regimes, bypass immediate Dragon follow-up when Matrix L9 quant ensemble signals >60% SMALL probability.",
+        "timestamp": 1796373721340
+      },
+      {
+        "period": "20261204100051043",
+        "gameMode": "30S",
+        "level": 1,
+        "regime": "CHOPPY_MIXED",
+        "predictedSize": "SMALL",
+        "predictedPair": [
+          1,
+          2
+        ],
+        "predictedDigit": 1,
+        "actualNumber": 7,
+        "actualSize": "BIG",
+        "outcome": "LOSS",
+        "modelUsed": "gemini-3.1-flash-lite",
+        "confidence": 96,
+        "lesson": "L1 MISS on CHOPPY_MIXED: AI called SMALL, actual BIG(7) -> Adjust CHOPPY_MIXED weight",
+        "memoryRuleLearned": "During CHOPPY_MIXED regimes with 1x streak, prioritize N-Gram SMALL(1,2) edges over pure Dragon momentum to bypass L2 reversal traps.",
+        "timestamp": 1796373691886
+      },
+      {
+        "period": "20261204100051042",
+        "gameMode": "30S",
+        "level": 2,
+        "regime": "MIRROR_PALINDROME",
+        "predictedSize": "SMALL",
+        "predictedPair": [
+          0,
+          1
+        ],
+        "predictedDigit": 0,
+        "actualNumber": 4,
+        "actualSize": "SMALL",
+        "outcome": "WIN",
+        "modelUsed": "gemini-3.1-flash-lite",
+        "confidence": 98,
+        "lesson": "L2 WIN on MIRROR_PALINDROME: AI SMALL matched SMALL(4)",
+        "memoryRuleLearned": "During active 1x BIG streaks in STAIRCASE regimes, strictly maintain BIG-trend alignment to bypass high-frequency L2-reversal traps.",
+        "timestamp": 1796373659736
+      },
+      {
+        "period": "20261204100051041",
+        "gameMode": "30S",
+        "level": 1,
+        "regime": "DRAGON_3+",
+        "predictedSize": "SMALL",
+        "predictedPair": [
+          1,
+          2
+        ],
+        "predictedDigit": 1,
+        "actualNumber": 6,
+        "actualSize": "BIG",
+        "outcome": "LOSS",
+        "modelUsed": "gemini-4-hydrogen",
+        "confidence": 99,
+        "lesson": "L1 MISS on DRAGON_3+: AI called SMALL, actual BIG(6) -> Adjust DRAGON_3+ weight",
+        "memoryRuleLearned": "On L1 DRAGON_3+ after 4x SMALL with SURESHOT_LOCK and Matrix L7 aligned, ride SMALL [1,2] with 9X digit 1.",
+        "timestamp": 1796373633770
+      },
+      {
+        "period": "20261204100051040",
+        "gameMode": "30S",
+        "level": 1,
+        "regime": "DRAGON_3+",
+        "predictedSize": "SMALL",
+        "predictedPair": [
+          2,
+          3
+        ],
+        "predictedDigit": 3,
+        "actualNumber": 4,
+        "actualSize": "SMALL",
+        "outcome": "WIN",
+        "modelUsed": "gemini-4-hydrogen",
+        "confidence": 99,
+        "lesson": "L1 WIN on DRAGON_3+: AI SMALL matched SMALL(4)",
+        "memoryRuleLearned": "On L1 DRAGON_3+ after 3x SMALL with SURESHOT_LOCK and Matrix L7 aligned, ride SMALL with [2,3] and 9X digit 3.",
+        "timestamp": 1796373599511
+      },
+      {
+        "period": "20261204100051039",
+        "gameMode": "30S",
+        "level": 3,
+        "regime": "PAIR_2_2",
+        "predictedSize": "SMALL",
+        "predictedPair": [
+          2,
+          3
+        ],
+        "predictedDigit": 2,
+        "actualNumber": 1,
+        "actualSize": "SMALL",
+        "outcome": "WIN",
+        "modelUsed": "gemini-4-hydrogen",
+        "confidence": 96,
+        "lesson": "L3 WIN on PAIR_2_2: AI SMALL matched SMALL(1)",
+        "memoryRuleLearned": "On L3 PAIR_2_2 after 2x SMALL with DOUBLE_PAIR_2_2_3_10 and SURESHOT_LOCK aligned BIG, play BIG [5,8] with 9X digit 5.",
+        "timestamp": 1796373572174
+      },
+      {
+        "period": "20261204100051038",
+        "gameMode": "30S",
+        "level": 2,
+        "regime": "ONE_CUT_AFTER_DRAGON",
+        "predictedSize": "BIG",
+        "predictedPair": [
+          6,
+          8
+        ],
+        "predictedDigit": 6,
+        "actualNumber": 1,
+        "actualSize": "SMALL",
+        "outcome": "LOSS",
+        "modelUsed": "gpt-6.1-sol",
+        "confidence": 96,
+        "lesson": "L2 MISS on ONE_CUT_AFTER_DRAGON: AI called BIG, actual SMALL(1) -> Adjust ONE_CUT_AFTER_DRAGON weight",
+        "timestamp": 1796373541016
+      },
+      {
+        "period": "20261204100051037",
+        "gameMode": "30S",
+        "level": 1,
+        "regime": "DRAGON_3+",
+        "predictedSize": "BIG",
+        "predictedPair": [
+          7,
+          8
+        ],
+        "predictedDigit": 7,
+        "actualNumber": 0,
+        "actualSize": "SMALL",
+        "outcome": "LOSS",
+        "modelUsed": "gemini-3.1-flash-lite",
+        "confidence": 99,
+        "lesson": "L1 MISS on DRAGON_3+: AI called BIG, actual SMALL(0) -> Adjust DRAGON_3+ weight",
+        "memoryRuleLearned": "During 5x+ active dragon streaks, prioritize direct momentum over reversal signals to avoid Zero-Opposite violation.",
+        "timestamp": 1796373511691
+      },
+      {
+        "period": "20261204100051036",
+        "gameMode": "30S",
+        "level": 1,
+        "regime": "DRAGON_3+",
+        "predictedSize": "BIG",
+        "predictedPair": [
+          6,
+          8
+        ],
+        "predictedDigit": 6,
+        "actualNumber": 7,
+        "actualSize": "BIG",
+        "outcome": "WIN",
+        "modelUsed": "gemini-3.1-flash-lite",
+        "confidence": 96,
+        "lesson": "L1 WIN on DRAGON_3+: AI BIG matched BIG(7)",
+        "memoryRuleLearned": "During 5x+ active streaks in DRAGON_3+ regime, ignoring L2/L3 reversal signals and sticking to trend-momentum minimizes L1 loss exposure.",
+        "timestamp": 1796373480531
+      },
+      {
+        "period": "20261204100051035",
+        "gameMode": "30S",
+        "level": 1,
+        "regime": "DRAGON_3+",
+        "predictedSize": "BIG",
+        "predictedPair": [
+          7,
+          9
+        ],
+        "predictedDigit": 7,
+        "actualNumber": 8,
+        "actualSize": "BIG",
+        "outcome": "WIN",
+        "modelUsed": "gemini-3.1-flash-lite",
+        "confidence": 96,
+        "lesson": "L1 WIN on DRAGON_3+: AI BIG matched BIG(8)",
+        "memoryRuleLearned": "During 4+ BIG Dragon streaks, prioritize direct momentum correlation over L2/L3 reversal snapshots to avoid the Zero-Opposite violation penalty.",
+        "timestamp": 1796373451597
+      },
+      {
+        "period": "20261204100051034",
+        "gameMode": "30S",
+        "level": 1,
+        "regime": "DRAGON_3+",
+        "predictedSize": "BIG",
+        "predictedPair": [
+          6,
+          8
+        ],
+        "predictedDigit": 6,
+        "actualNumber": 6,
+        "actualSize": "BIG",
+        "outcome": "JACKPOT",
+        "modelUsed": "gemini-3.1-flash-lite",
+        "confidence": 96,
+        "lesson": "L1 WIN on DRAGON_3+: AI BIG matched BIG(6)",
+        "memoryRuleLearned": "When active streak >= 3 in DRAGON_3+ regime, strictly enforce positive correlation betting to avoid the Zero-Opposite violation penalty.",
+        "timestamp": 1796373420605
+      },
+      {
+        "period": "20261204100051033",
+        "gameMode": "30S",
+        "level": 3,
+        "regime": "PAIR_2_2",
+        "predictedSize": "BIG",
+        "predictedPair": [
+          5,
+          7
+        ],
+        "predictedDigit": 5,
+        "actualNumber": 5,
+        "actualSize": "BIG",
+        "outcome": "JACKPOT",
+        "modelUsed": "gemini-4-hydrogen",
+        "confidence": 96,
+        "lesson": "L3 WIN on PAIR_2_2: AI BIG matched BIG(5)",
+        "memoryRuleLearned": "On L3 PAIR_2_2 after 2x BIG with DOUBLE_PAIR_2_2_3_10 and top L3Rec algos aligned SMALL, play SMALL [3,4] with 9X digit 3.",
+        "timestamp": 1796373392003
+      },
+      {
+        "period": "20261204100051032",
+        "gameMode": "30S",
+        "level": 2,
+        "regime": "ONE_CUT_AFTER_DRAGON",
+        "predictedSize": "SMALL",
+        "predictedPair": [
+          3,
+          4
+        ],
+        "predictedDigit": 3,
+        "actualNumber": 5,
+        "actualSize": "BIG",
+        "outcome": "LOSS",
+        "modelUsed": "gemini-4-hydrogen",
+        "confidence": 99,
+        "lesson": "L2 MISS on ONE_CUT_AFTER_DRAGON: AI called SMALL, actual BIG(5) -> Adjust ONE_CUT_AFTER_DRAGON weight",
+        "memoryRuleLearned": "On L2 ONE_CUT_AFTER_DRAGON with SURESHOT_LOCK and 30/34 algo consensus, snap back to SMALL with [3,4] and 9X digit 3.",
+        "timestamp": 1796373360797
+      },
+      {
+        "period": "20261204100051031",
+        "gameMode": "30S",
+        "level": 1,
+        "regime": "DRAGON_3+",
+        "predictedSize": "SMALL",
+        "predictedPair": [
+          2,
+          3
+        ],
+        "predictedDigit": 3,
+        "actualNumber": 5,
+        "actualSize": "BIG",
+        "outcome": "LOSS",
+        "modelUsed": "gemini-4-hydrogen",
+        "confidence": 99,
+        "lesson": "L1 MISS on DRAGON_3+: AI called SMALL, actual BIG(5) -> Adjust DRAGON_3+ weight",
+        "memoryRuleLearned": "On 5x SMALL Dragon with 88% algo consensus and SURESHOT_LOCK, ride SMALL with pair [2,3] and 9X digit 3.",
+        "timestamp": 1796373329903
+      },
+      {
+        "period": "20261204100051030",
+        "gameMode": "30S",
+        "level": 1,
+        "regime": "DRAGON_3+",
+        "predictedSize": "SMALL",
+        "predictedPair": [
+          2,
+          3
+        ],
+        "predictedDigit": 3,
+        "actualNumber": 1,
+        "actualSize": "SMALL",
+        "outcome": "WIN",
+        "modelUsed": "gemini-4-hydrogen",
+        "confidence": 99,
+        "lesson": "L1 WIN on DRAGON_3+: AI SMALL matched SMALL(1)",
+        "memoryRuleLearned": "On 4x SMALL Dragon with 88% algo consensus and BSSS edge, ride SMALL with top empirical digit 3.",
+        "timestamp": 1796373300301
+      },
+      {
+        "period": "20261203100052306",
+        "gameMode": "30S",
+        "level": 2,
+        "regime": "PAIR_2_2",
+        "predictedSize": "SMALL",
+        "actualNumber": 7,
+        "actualSize": "BIG",
+        "outcome": "LOSS",
+        "modelUsed": "quant-ensemble",
+        "confidence": 90,
+        "lesson": "L2 MISS on PAIR_2_2: AI called SMALL, actual BIG(7) -> Adjust PAIR_2_2 weight",
+        "timestamp": 1796325201755
+      },
+      {
+        "period": "20261203100052305",
+        "gameMode": "30S",
+        "level": 1,
+        "regime": "MIRROR_PALINDROME",
+        "predictedSize": "BIG",
+        "actualNumber": 1,
+        "actualSize": "SMALL",
+        "outcome": "LOSS",
+        "modelUsed": "quant-ensemble",
+        "confidence": 90,
+        "lesson": "L1 MISS on MIRROR_PALINDROME: AI called BIG, actual SMALL(1) -> Adjust MIRROR_PALINDROME weight",
+        "timestamp": 1796325159054
+      },
+      {
+        "period": "20261203100052304",
+        "gameMode": "30S",
+        "level": 4,
+        "regime": "DRAGON_3+",
+        "predictedSize": "SMALL",
+        "actualNumber": 2,
+        "actualSize": "SMALL",
+        "outcome": "WIN",
+        "modelUsed": "quant-ensemble",
+        "confidence": 90,
+        "lesson": "L4 WIN on DRAGON_3+: AI SMALL matched SMALL(2)",
+        "timestamp": 1796325133383
+      },
+      {
+        "period": "20261203100052303",
+        "gameMode": "30S",
+        "level": 3,
+        "regime": "CHOPPY_MIXED",
+        "predictedSize": "SMALL",
+        "actualNumber": 5,
+        "actualSize": "BIG",
+        "outcome": "LOSS",
+        "modelUsed": "quant-ensemble",
+        "confidence": 90,
+        "lesson": "L3 MISS on CHOPPY_MIXED: AI called SMALL, actual BIG(5) -> Adjust CHOPPY_MIXED weight",
+        "timestamp": 1796325092450
+      },
+      {
+        "period": "20261203100052301",
+        "gameMode": "30S",
+        "level": 2,
+        "regime": "ONE_CUT_AFTER_DRAGON",
+        "predictedSize": "SMALL",
+        "actualNumber": 6,
+        "actualSize": "BIG",
+        "outcome": "LOSS",
+        "modelUsed": "quant-ensemble",
+        "confidence": 90,
+        "lesson": "L2 MISS on ONE_CUT_AFTER_DRAGON: AI called SMALL, actual BIG(6) -> Adjust ONE_CUT_AFTER_DRAGON weight",
+        "timestamp": 1796325047114
+      },
+      {
+        "period": "20261203100052300",
+        "gameMode": "30S",
+        "level": 1,
+        "regime": "DRAGON_3+",
+        "predictedSize": "SMALL",
+        "actualNumber": 6,
+        "actualSize": "BIG",
+        "outcome": "LOSS",
+        "modelUsed": "quant-ensemble",
+        "confidence": 90,
+        "lesson": "L1 MISS on DRAGON_3+: AI called SMALL, actual BIG(6) -> Adjust DRAGON_3+ weight",
+        "timestamp": 1796325021568
+      },
+      {
+        "period": "20261203100052299",
+        "gameMode": "30S",
+        "level": 1,
+        "regime": "DRAGON_3+",
+        "predictedSize": "SMALL",
+        "actualNumber": 1,
+        "actualSize": "SMALL",
+        "outcome": "WIN",
+        "modelUsed": "quant-ensemble",
+        "confidence": 90,
+        "lesson": "L1 WIN on DRAGON_3+: AI SMALL matched SMALL(1)",
+        "timestamp": 1796324995236
+      },
+      {
+        "period": "20261203100052293",
+        "gameMode": "30S",
+        "level": 5,
+        "regime": "DRAGON_3+",
+        "predictedSize": "SMALL",
+        "actualNumber": 0,
+        "actualSize": "SMALL",
+        "outcome": "WIN",
+        "modelUsed": "quant-ensemble",
+        "confidence": 90,
+        "lesson": "L5 WIN on DRAGON_3+: AI SMALL matched SMALL(0)",
+        "timestamp": 1796324792790
+      },
+      {
+        "period": "20261203100052292",
+        "gameMode": "30S",
+        "level": 4,
+        "regime": "DRAGON_3+",
+        "predictedSize": "SMALL",
+        "actualNumber": 5,
+        "actualSize": "BIG",
+        "outcome": "LOSS",
+        "modelUsed": "quant-ensemble",
+        "confidence": 90,
+        "lesson": "L4 MISS on DRAGON_3+: AI called SMALL, actual BIG(5) -> Adjust DRAGON_3+ weight",
+        "timestamp": 1796324760097
+      },
+      {
+        "period": "20261203100052291",
+        "gameMode": "30S",
+        "level": 3,
+        "regime": "MIRROR_PALINDROME",
+        "predictedSize": "SMALL",
+        "actualNumber": 8,
+        "actualSize": "BIG",
+        "outcome": "LOSS",
+        "modelUsed": "quant-ensemble",
+        "confidence": 90,
+        "lesson": "L3 MISS on MIRROR_PALINDROME: AI called SMALL, actual BIG(8) -> Adjust MIRROR_PALINDROME weight",
+        "timestamp": 1796324732107
+      },
+      {
+        "period": "20261203100052290",
+        "gameMode": "30S",
+        "level": 2,
+        "regime": "CHOPPY_MIXED",
+        "predictedSize": "SMALL",
+        "actualNumber": 7,
+        "actualSize": "BIG",
+        "outcome": "LOSS",
+        "modelUsed": "quant-ensemble",
+        "confidence": 90,
+        "lesson": "L2 MISS on CHOPPY_MIXED: AI called SMALL, actual BIG(7) -> Adjust CHOPPY_MIXED weight",
+        "timestamp": 1796324699576
+      },
+      {
+        "period": "20261203100052289",
+        "gameMode": "30S",
+        "level": 1,
+        "regime": "CHOPPY_MIXED",
+        "predictedSize": "SMALL",
+        "actualNumber": 6,
+        "actualSize": "BIG",
+        "outcome": "LOSS",
+        "modelUsed": "quant-ensemble",
+        "confidence": 90,
+        "lesson": "L1 MISS on CHOPPY_MIXED: AI called SMALL, actual BIG(6) -> Adjust CHOPPY_MIXED weight",
+        "timestamp": 1796324672078
+      },
+      {
+        "period": "20261203100052288",
+        "gameMode": "30S",
+        "level": 3,
+        "regime": "PAIR_2_2",
+        "predictedSize": "SMALL",
+        "actualNumber": 1,
+        "actualSize": "SMALL",
+        "outcome": "WIN",
+        "modelUsed": "quant-ensemble",
+        "confidence": 90,
+        "lesson": "L3 WIN on PAIR_2_2: AI SMALL matched SMALL(1)",
+        "timestamp": 1796324641605
+      },
+      {
+        "period": "20261203100052287",
+        "gameMode": "30S",
+        "level": 2,
+        "regime": "ONE_CUT_AFTER_DRAGON",
+        "predictedSize": "SMALL",
+        "actualNumber": 7,
+        "actualSize": "BIG",
+        "outcome": "LOSS",
+        "modelUsed": "quant-ensemble",
+        "confidence": 90,
+        "lesson": "L2 MISS on ONE_CUT_AFTER_DRAGON: AI called SMALL, actual BIG(7) -> Adjust ONE_CUT_AFTER_DRAGON weight",
+        "timestamp": 1796324611775
+      },
+      {
+        "period": "20261203100052282",
+        "gameMode": "30S",
+        "level": 1,
+        "regime": "CHOPPY_MIXED",
+        "predictedSize": "BIG",
+        "actualNumber": 2,
+        "actualSize": "SMALL",
+        "outcome": "LOSS",
+        "modelUsed": "quant-ensemble",
+        "confidence": 90,
+        "lesson": "L1 MISS on CHOPPY_MIXED: AI called BIG, actual SMALL(2) -> Adjust CHOPPY_MIXED weight",
+        "timestamp": 1796324460820
+      },
+      {
+        "period": "20261203100052281",
+        "gameMode": "30S",
+        "level": 2,
+        "regime": "ONE_CUT_AFTER_DRAGON",
+        "predictedSize": "SMALL",
+        "actualNumber": 0,
+        "actualSize": "SMALL",
+        "outcome": "JACKPOT",
+        "modelUsed": "quant-ensemble",
+        "confidence": 90,
+        "lesson": "L2 WIN on ONE_CUT_AFTER_DRAGON: AI SMALL matched SMALL(0)",
+        "timestamp": 1796324430406
+      },
+      {
+        "period": "20261203100052280",
+        "gameMode": "30S",
+        "level": 1,
+        "regime": "DRAGON_3+",
+        "predictedSize": "SMALL",
+        "actualNumber": 7,
+        "actualSize": "BIG",
+        "outcome": "LOSS",
+        "modelUsed": "quant-ensemble",
+        "confidence": 90,
+        "lesson": "L1 MISS on DRAGON_3+: AI called SMALL, actual BIG(7) -> Adjust DRAGON_3+ weight",
+        "timestamp": 1796324402427
+      },
+      {
+        "period": "20261203100052279",
+        "gameMode": "30S",
+        "level": 3,
+        "regime": "CHOPPY_MIXED",
+        "predictedSize": "SMALL",
+        "actualNumber": 4,
+        "actualSize": "SMALL",
+        "outcome": "WIN",
+        "modelUsed": "quant-ensemble",
+        "confidence": 90,
+        "lesson": "L3 WIN on CHOPPY_MIXED: AI SMALL matched SMALL(4)",
+        "timestamp": 1796324376382
+      },
+      {
+        "period": "20261203100052277",
+        "gameMode": "30S",
+        "level": 2,
+        "regime": "MIRROR_PALINDROME",
+        "predictedSize": "BIG",
+        "actualNumber": 2,
+        "actualSize": "SMALL",
+        "outcome": "LOSS",
+        "modelUsed": "quant-ensemble",
+        "confidence": 90,
+        "lesson": "L2 MISS on MIRROR_PALINDROME: AI called BIG, actual SMALL(2) -> Adjust MIRROR_PALINDROME weight",
+        "timestamp": 1796324327450
+      },
+      {
+        "period": "20261203100052269",
+        "gameMode": "30S",
+        "level": 1,
+        "regime": "CHOPPY_MIXED",
+        "predictedSize": "SMALL",
+        "actualNumber": 5,
+        "actualSize": "BIG",
+        "outcome": "LOSS",
+        "modelUsed": "quant-ensemble",
+        "confidence": 90,
+        "lesson": "L1 MISS on CHOPPY_MIXED: AI called SMALL, actual BIG(5) -> Adjust CHOPPY_MIXED weight",
+        "timestamp": 1796324085158
+      },
+      {
+        "period": "20261203100052267",
+        "gameMode": "30S",
+        "level": 2,
+        "regime": "CHOPPY_MIXED",
+        "predictedSize": "BIG",
+        "actualNumber": 6,
+        "actualSize": "BIG",
+        "outcome": "WIN",
+        "modelUsed": "quant-ensemble",
+        "confidence": 90,
+        "lesson": "L2 WIN on CHOPPY_MIXED: AI BIG matched BIG(6)",
+        "timestamp": 1796324027496
+      },
+      {
+        "period": "20261203100052266",
+        "gameMode": "30S",
+        "level": 1,
+        "regime": "ZIGZAG_4+",
+        "predictedSize": "BIG",
+        "actualNumber": 0,
+        "actualSize": "SMALL",
+        "outcome": "LOSS",
+        "modelUsed": "quant-ensemble",
+        "confidence": 90,
+        "lesson": "L1 MISS on ZIGZAG_4+: AI called BIG, actual SMALL(0) -> Adjust ZIGZAG_4+ weight",
+        "timestamp": 1796323980679
+      },
+      {
+        "period": "20261203100052265",
+        "gameMode": "30S",
+        "level": 1,
+        "regime": "ZIGZAG_4+",
+        "predictedSize": "SMALL",
+        "actualNumber": 2,
+        "actualSize": "SMALL",
+        "outcome": "JACKPOT",
+        "modelUsed": "quant-ensemble",
+        "confidence": 90,
+        "lesson": "L1 WIN on ZIGZAG_4+: AI SMALL matched SMALL(2)",
+        "timestamp": 1796323963869
+      },
+      {
+        "period": "20261203100052264",
+        "gameMode": "30S",
+        "level": 1,
+        "regime": "ZIGZAG_4+",
+        "predictedSize": "BIG",
+        "actualNumber": 8,
+        "actualSize": "BIG",
+        "outcome": "WIN",
+        "modelUsed": "quant-ensemble",
+        "confidence": 90,
+        "lesson": "L1 WIN on ZIGZAG_4+: AI BIG matched BIG(8)",
+        "timestamp": 1796323930832
+      },
+      {
+        "period": "20261203100052263",
+        "gameMode": "30S",
+        "level": 2,
+        "regime": "CHOPPY_MIXED",
+        "predictedSize": "SMALL",
+        "actualNumber": 4,
+        "actualSize": "SMALL",
+        "outcome": "WIN",
+        "modelUsed": "quant-ensemble",
+        "confidence": 90,
+        "lesson": "L2 WIN on CHOPPY_MIXED: AI SMALL matched SMALL(4)",
+        "timestamp": 1796323891981
+      }
+    ],
+    "gpt61CallsAttempted": 68,
+    "gpt61CallsSucceeded": 0,
+    "gpt61TokensUsed": 0,
+    "gpt61LastLatencyMs": 1143,
+    "gpt61LastHttpStatus": 403,
+    "gpt61LastError": "HTTP 403: XingChi blocks web servers/SDKs (only permits desktop coding tools: Codex, OpenCode, Cursor, Claude Code). Fallback AI active.",
+    "gpt61LastCallAt": 1796375852111,
+    "gpt61LastSuccessAt": null,
+    "geminiCallsAttempted": 2,
+    "geminiCallsSucceeded": 2,
+    "geminiLastModel": "gemini-3.1-flash-lite",
+    "geminiLastLatencyMs": 1866,
+    "geminiLastError": null,
+    "geminiLastCallAt": 1796376216714,
+    "geminiLastSuccessAt": 1796376216714,
+    "nvidiaTotal": 0,
+    "nvidiaWins": 0
+  },
+  "TRX_1M": {
+    "mode": "TRX_1M",
+    "bootstrapDrawsCount": 2697,
+    "lastBootstrappedAt": 1796323874907,
+    "streakStats": [
+      {
+        "bucket": "1x",
+        "continueCount": 663,
+        "cutCount": 708,
+        "total": 1371,
+        "continuePct": 48.4
+      },
+      {
+        "bucket": "2x",
+        "continueCount": 338,
+        "cutCount": 325,
+        "total": 663,
+        "continuePct": 51
+      },
+      {
+        "bucket": "3x",
+        "continueCount": 167,
+        "cutCount": 171,
+        "total": 338,
+        "continuePct": 49.4
+      },
+      {
+        "bucket": "4x",
+        "continueCount": 79,
+        "cutCount": 88,
+        "total": 167,
+        "continuePct": 47.3
+      },
+      {
+        "bucket": "5x+",
+        "continueCount": 78,
+        "cutCount": 79,
+        "total": 157,
+        "continuePct": 49.7
+      }
+    ],
+    "topGrams": [
+      {
+        "pattern": "BSS",
+        "bigNext": 147,
+        "smallNext": 189,
+        "total": 336,
+        "favored": "SMALL",
+        "winRatePct": 56.3
+      },
+      {
+        "pattern": "BBB",
+        "bigNext": 128,
+        "smallNext": 167,
+        "total": 295,
+        "favored": "SMALL",
+        "winRatePct": 56.6
+      },
+      {
+        "pattern": "SSS",
+        "bigNext": 171,
+        "smallNext": 196,
+        "total": 367,
+        "favored": "SMALL",
+        "winRatePct": 53.4
+      },
+      {
+        "pattern": "BSSS",
+        "bigNext": 70,
+        "smallNext": 101,
+        "total": 171,
+        "favored": "SMALL",
+        "winRatePct": 59.1
+      },
+      {
+        "pattern": "BBBS",
+        "bigNext": 73,
+        "smallNext": 94,
+        "total": 167,
+        "favored": "SMALL",
+        "winRatePct": 56.3
+      },
+      {
+        "pattern": "SBSS",
+        "bigNext": 103,
+        "smallNext": 85,
+        "total": 188,
+        "favored": "BIG",
+        "winRatePct": 54.8
+      },
+      {
+        "pattern": "SSSB",
+        "bigNext": 77,
+        "smallNext": 94,
+        "total": 171,
+        "favored": "SMALL",
+        "winRatePct": 55
+      },
+      {
+        "pattern": "BBSB",
+        "bigNext": 96,
+        "smallNext": 81,
+        "total": 177,
+        "favored": "BIG",
+        "winRatePct": 54.2
+      },
+      {
+        "pattern": "BBBB",
+        "bigNext": 55,
+        "smallNext": 73,
+        "total": 128,
+        "favored": "SMALL",
+        "winRatePct": 57
+      },
+      {
+        "pattern": "SSBS",
+        "bigNext": 78,
+        "smallNext": 91,
+        "total": 169,
+        "favored": "SMALL",
+        "winRatePct": 53.8
+      },
+      {
+        "pattern": "BSBB",
+        "bigNext": 86,
+        "smallNext": 72,
+        "total": 158,
+        "favored": "BIG",
+        "winRatePct": 54.4
+      },
+      {
+        "pattern": "SBBS",
+        "bigNext": 72,
+        "smallNext": 86,
+        "total": 158,
+        "favored": "SMALL",
+        "winRatePct": 54.4
+      },
+      {
+        "pattern": "BSSB",
+        "bigNext": 77,
+        "smallNext": 88,
+        "total": 165,
+        "favored": "SMALL",
+        "winRatePct": 53.3
+      },
+      {
+        "pattern": "BSSSS",
+        "bigNext": 38,
+        "smallNext": 56,
+        "total": 94,
+        "favored": "SMALL",
+        "winRatePct": 59.6
+      },
+      {
+        "pattern": "SSSBB",
+        "bigNext": 31,
+        "smallNext": 49,
+        "total": 80,
+        "favored": "SMALL",
+        "winRatePct": 61.3
+      },
+      {
+        "pattern": "SBBBS",
+        "bigNext": 54,
+        "smallNext": 40,
+        "total": 94,
+        "favored": "BIG",
+        "winRatePct": 57.4
+      },
+      {
+        "pattern": "SBSSB",
+        "bigNext": 51,
+        "smallNext": 37,
+        "total": 88,
+        "favored": "BIG",
+        "winRatePct": 58
+      },
+      {
+        "pattern": "BBSBB",
+        "bigNext": 50,
+        "smallNext": 36,
+        "total": 86,
+        "favored": "BIG",
+        "winRatePct": 58.1
+      },
+      {
+        "pattern": "BBBSS",
+        "bigNext": 28,
+        "smallNext": 43,
+        "total": 71,
+        "favored": "SMALL",
+        "winRatePct": 60.6
+      },
+      {
+        "pattern": "SBBBSB",
+        "bigNext": 33,
+        "smallNext": 18,
+        "total": 51,
+        "favored": "BIG",
+        "winRatePct": 64.7
+      },
+      {
+        "pattern": "BSSSB",
+        "bigNext": 32,
+        "smallNext": 45,
+        "total": 77,
+        "favored": "SMALL",
+        "winRatePct": 58.4
+      },
+      {
+        "pattern": "SSSSS",
+        "bigNext": 46,
+        "smallNext": 56,
+        "total": 102,
+        "favored": "SMALL",
+        "winRatePct": 54.9
+      },
+      {
+        "pattern": "SSSSSS",
+        "bigNext": 21,
+        "smallNext": 35,
+        "total": 56,
+        "favored": "SMALL",
+        "winRatePct": 62.5
+      },
+      {
+        "pattern": "BSSBS",
+        "bigNext": 34,
+        "smallNext": 44,
+        "total": 78,
+        "favored": "SMALL",
+        "winRatePct": 56.4
+      },
+      {
+        "pattern": "SSBSS",
+        "bigNext": 38,
+        "smallNext": 47,
+        "total": 85,
+        "favored": "SMALL",
+        "winRatePct": 55.3
+      },
+      {
+        "pattern": "BSBBS",
+        "bigNext": 41,
+        "smallNext": 31,
+        "total": 72,
+        "favored": "BIG",
+        "winRatePct": 56.9
+      },
+      {
+        "pattern": "BSSSBS",
+        "bigNext": 17,
+        "smallNext": 29,
+        "total": 46,
+        "favored": "SMALL",
+        "winRatePct": 63
+      },
+      {
+        "pattern": "SBBSS",
+        "bigNext": 34,
+        "smallNext": 43,
+        "total": 77,
+        "favored": "SMALL",
+        "winRatePct": 55.8
+      }
+    ],
+    "digitHotTransitions": {
+      "0": [
+        {
+          "digit": 6,
+          "count": 43,
+          "pct": 15.4
+        },
+        {
+          "digit": 3,
+          "count": 39,
+          "pct": 13.9
+        },
+        {
+          "digit": 4,
+          "count": 30,
+          "pct": 10.7
+        },
+        {
+          "digit": 1,
+          "count": 29,
+          "pct": 10.4
+        }
+      ],
+      "1": [
+        {
+          "digit": 5,
+          "count": 36,
+          "pct": 12.7
+        },
+        {
+          "digit": 8,
+          "count": 34,
+          "pct": 12
+        },
+        {
+          "digit": 2,
+          "count": 33,
+          "pct": 11.6
+        },
+        {
+          "digit": 3,
+          "count": 32,
+          "pct": 11.3
+        }
+      ],
+      "2": [
+        {
+          "digit": 3,
+          "count": 37,
+          "pct": 13.7
+        },
+        {
+          "digit": 5,
+          "count": 33,
+          "pct": 12.2
+        },
+        {
+          "digit": 6,
+          "count": 30,
+          "pct": 11.1
+        },
+        {
+          "digit": 0,
+          "count": 29,
+          "pct": 10.7
+        }
+      ],
+      "3": [
+        {
+          "digit": 1,
+          "count": 42,
+          "pct": 14.2
+        },
+        {
+          "digit": 3,
+          "count": 41,
+          "pct": 13.9
+        },
+        {
+          "digit": 7,
+          "count": 30,
+          "pct": 10.2
+        },
+        {
+          "digit": 0,
+          "count": 29,
+          "pct": 9.8
+        }
+      ],
+      "4": [
+        {
+          "digit": 9,
+          "count": 33,
+          "pct": 12.7
+        },
+        {
+          "digit": 1,
+          "count": 32,
+          "pct": 12.3
+        },
+        {
+          "digit": 4,
+          "count": 30,
+          "pct": 11.5
+        },
+        {
+          "digit": 2,
+          "count": 29,
+          "pct": 11.2
+        }
+      ],
+      "5": [
+        {
+          "digit": 3,
+          "count": 33,
+          "pct": 12.5
+        },
+        {
+          "digit": 5,
+          "count": 29,
+          "pct": 11
+        },
+        {
+          "digit": 4,
+          "count": 28,
+          "pct": 10.6
+        },
+        {
+          "digit": 9,
+          "count": 28,
+          "pct": 10.6
+        }
+      ],
+      "6": [
+        {
+          "digit": 0,
+          "count": 40,
+          "pct": 14.7
+        },
+        {
+          "digit": 5,
+          "count": 30,
+          "pct": 11
+        },
+        {
+          "digit": 1,
+          "count": 29,
+          "pct": 10.7
+        },
+        {
+          "digit": 7,
+          "count": 29,
+          "pct": 10.7
+        }
+      ],
+      "7": [
+        {
+          "digit": 4,
+          "count": 40,
+          "pct": 14.8
+        },
+        {
+          "digit": 0,
+          "count": 33,
+          "pct": 12.2
+        },
+        {
+          "digit": 1,
+          "count": 31,
+          "pct": 11.4
+        },
+        {
+          "digit": 7,
+          "count": 31,
+          "pct": 11.4
+        }
+      ],
+      "8": [
+        {
+          "digit": 2,
+          "count": 35,
+          "pct": 14.7
+        },
+        {
+          "digit": 0,
+          "count": 28,
+          "pct": 11.8
+        },
+        {
+          "digit": 6,
+          "count": 28,
+          "pct": 11.8
+        },
+        {
+          "digit": 4,
+          "count": 25,
+          "pct": 10.5
+        }
+      ],
+      "9": [
+        {
+          "digit": 7,
+          "count": 37,
+          "pct": 14.1
+        },
+        {
+          "digit": 0,
+          "count": 31,
+          "pct": 11.8
+        },
+        {
+          "digit": 1,
+          "count": 31,
+          "pct": 11.8
+        },
+        {
+          "digit": 2,
+          "count": 31,
+          "pct": 11.8
+        }
+      ]
+    },
+    "totalTrades": 0,
+    "wins": 0,
+    "losses": 0,
+    "jackpots": 0,
+    "l1Wins": 0,
+    "l2Wins": 0,
+    "l3Wins": 0,
+    "l4Wins": 0,
+    "l5Wins": 0,
+    "lossesOverL3": 0,
+    "gpt61Wins": 0,
+    "gpt61Total": 0,
+    "geminiWins": 0,
+    "geminiTotal": 0,
+    "byRegime": {},
+    "learnedRules": [
+      "Always ride active 3x+ Dragons cleanly with streakSide — never bet opposite on an extended Dragon.",
+      "After a 3+ streak breaks by 1 opposite draw (1-Cut), snap back to prior streak side (~54.1% continuation).",
+      "Mirror-5 palindrome (AA-B-AA) strongly returns toward s0 (~59.7% empirical).",
+      "Always select 9X singleJackpotDigit strictly from the predicted 2-number pair."
+    ],
+    "recentTrades": []
+  },
+  "K3_1M": {
+    "mode": "K3_1M",
+    "bootstrapDrawsCount": 2697,
+    "lastBootstrappedAt": 1796323874910,
+    "streakStats": [
+      {
+        "bucket": "1x",
+        "continueCount": 454,
+        "cutCount": 161,
+        "total": 615,
+        "continuePct": 73.8
+      },
+      {
+        "bucket": "2x",
+        "continueCount": 371,
+        "cutCount": 83,
+        "total": 454,
+        "continuePct": 81.7
+      },
+      {
+        "bucket": "3x",
+        "continueCount": 271,
+        "cutCount": 100,
+        "total": 371,
+        "continuePct": 73
+      },
+      {
+        "bucket": "4x",
+        "continueCount": 210,
+        "cutCount": 61,
+        "total": 271,
+        "continuePct": 77.5
+      },
+      {
+        "bucket": "5x+",
+        "continueCount": 776,
+        "cutCount": 209,
+        "total": 985,
+        "continuePct": 78.8
+      }
+    ],
+    "topGrams": [
+      {
+        "pattern": "SSS",
+        "bigNext": 215,
+        "smallNext": 1057,
+        "total": 1272,
+        "favored": "SMALL",
+        "winRatePct": 83.1
+      },
+      {
+        "pattern": "SSSS",
+        "bigNext": 189,
+        "smallNext": 869,
+        "total": 1058,
+        "favored": "SMALL",
+        "winRatePct": 82.1
+      },
+      {
+        "pattern": "SSSSS",
+        "bigNext": 158,
+        "smallNext": 711,
+        "total": 869,
+        "favored": "SMALL",
+        "winRatePct": 81.8
+      },
+      {
+        "pattern": "SSSSSS",
+        "bigNext": 131,
+        "smallNext": 580,
+        "total": 711,
+        "favored": "SMALL",
+        "winRatePct": 81.6
+      },
+      {
+        "pattern": "SSB",
+        "bigNext": 27,
+        "smallNext": 214,
+        "total": 241,
+        "favored": "SMALL",
+        "winRatePct": 88.8
+      },
+      {
+        "pattern": "SSSB",
+        "bigNext": 26,
+        "smallNext": 188,
+        "total": 214,
+        "favored": "SMALL",
+        "winRatePct": 87.9
+      },
+      {
+        "pattern": "SBB",
+        "bigNext": 32,
+        "smallNext": 178,
+        "total": 210,
+        "favored": "SMALL",
+        "winRatePct": 84.8
+      },
+      {
+        "pattern": "SSBB",
+        "bigNext": 23,
+        "smallNext": 155,
+        "total": 178,
+        "favored": "SMALL",
+        "winRatePct": 87.1
+      },
+      {
+        "pattern": "SSSSB",
+        "bigNext": 31,
+        "smallNext": 158,
+        "total": 189,
+        "favored": "SMALL",
+        "winRatePct": 83.6
+      },
+      {
+        "pattern": "SSSBB",
+        "bigNext": 22,
+        "smallNext": 133,
+        "total": 155,
+        "favored": "SMALL",
+        "winRatePct": 85.8
+      },
+      {
+        "pattern": "SSBBB",
+        "bigNext": 16,
+        "smallNext": 113,
+        "total": 129,
+        "favored": "SMALL",
+        "winRatePct": 87.6
+      },
+      {
+        "pattern": "SSSSSB",
+        "bigNext": 27,
+        "smallNext": 131,
+        "total": 158,
+        "favored": "SMALL",
+        "winRatePct": 82.9
+      },
+      {
+        "pattern": "SBBB",
+        "bigNext": 26,
+        "smallNext": 129,
+        "total": 155,
+        "favored": "SMALL",
+        "winRatePct": 83.2
+      },
+      {
+        "pattern": "SSSBBB",
+        "bigNext": 15,
+        "smallNext": 98,
+        "total": 113,
+        "favored": "SMALL",
+        "winRatePct": 86.7
+      },
+      {
+        "pattern": "SSSSBB",
+        "bigNext": 22,
+        "smallNext": 112,
+        "total": 134,
+        "favored": "SMALL",
+        "winRatePct": 83.6
+      },
+      {
+        "pattern": "BSS",
+        "bigNext": 176,
+        "smallNext": 66,
+        "total": 242,
+        "favored": "BIG",
+        "winRatePct": 72.7
+      },
+      {
+        "pattern": "BBS",
+        "bigNext": 156,
+        "smallNext": 55,
+        "total": 211,
+        "favored": "BIG",
+        "winRatePct": 73.9
+      },
+      {
+        "pattern": "BSSSS",
+        "bigNext": 142,
+        "smallNext": 47,
+        "total": 189,
+        "favored": "BIG",
+        "winRatePct": 75.1
+      },
+      {
+        "pattern": "SSBS",
+        "bigNext": 4,
+        "smallNext": 59,
+        "total": 63,
+        "favored": "SMALL",
+        "winRatePct": 93.7
+      },
+      {
+        "pattern": "BSSS",
+        "bigNext": 154,
+        "smallNext": 61,
+        "total": 215,
+        "favored": "BIG",
+        "winRatePct": 71.6
+      },
+      {
+        "pattern": "SSSBS",
+        "bigNext": 4,
+        "smallNext": 55,
+        "total": 59,
+        "favored": "SMALL",
+        "winRatePct": 93.2
+      },
+      {
+        "pattern": "SBBBS",
+        "bigNext": 9,
+        "smallNext": 65,
+        "total": 74,
+        "favored": "SMALL",
+        "winRatePct": 87.8
+      },
+      {
+        "pattern": "SSBBBB",
+        "bigNext": 6,
+        "smallNext": 58,
+        "total": 64,
+        "favored": "SMALL",
+        "winRatePct": 90.6
+      },
+      {
+        "pattern": "BSSSSS",
+        "bigNext": 117,
+        "smallNext": 41,
+        "total": 158,
+        "favored": "BIG",
+        "winRatePct": 74.1
+      },
+      {
+        "pattern": "BBSS",
+        "bigNext": 125,
+        "smallNext": 51,
+        "total": 176,
+        "favored": "BIG",
+        "winRatePct": 71
+      },
+      {
+        "pattern": "SBBBSS",
+        "bigNext": 8,
+        "smallNext": 55,
+        "total": 63,
+        "favored": "SMALL",
+        "winRatePct": 87.3
+      },
+      {
+        "pattern": "BBSSSS",
+        "bigNext": 104,
+        "smallNext": 38,
+        "total": 142,
+        "favored": "BIG",
+        "winRatePct": 73.2
+      },
+      {
+        "pattern": "SSBSS",
+        "bigNext": 2,
+        "smallNext": 41,
+        "total": 43,
+        "favored": "SMALL",
+        "winRatePct": 95.3
+      }
+    ],
+    "digitHotTransitions": {
+      "3": [
+        {
+          "digit": 6,
+          "count": 9,
+          "pct": 32.1
+        },
+        {
+          "digit": 5,
+          "count": 8,
+          "pct": 28.6
+        },
+        {
+          "digit": 3,
+          "count": 3,
+          "pct": 10.7
+        },
+        {
+          "digit": 4,
+          "count": 3,
+          "pct": 10.7
+        }
+      ],
+      "4": [
+        {
+          "digit": 4,
+          "count": 17,
+          "pct": 23.6
+        },
+        {
+          "digit": 5,
+          "count": 16,
+          "pct": 22.2
+        },
+        {
+          "digit": 6,
+          "count": 13,
+          "pct": 18.1
+        },
+        {
+          "digit": 7,
+          "count": 13,
+          "pct": 18.1
+        }
+      ],
+      "5": [
+        {
+          "digit": 7,
+          "count": 33,
+          "pct": 23.1
+        },
+        {
+          "digit": 6,
+          "count": 25,
+          "pct": 17.5
+        },
+        {
+          "digit": 5,
+          "count": 24,
+          "pct": 16.8
+        },
+        {
+          "digit": 4,
+          "count": 17,
+          "pct": 11.9
+        }
+      ],
+      "6": [
+        {
+          "digit": 7,
+          "count": 45,
+          "pct": 22.3
+        },
+        {
+          "digit": 6,
+          "count": 43,
+          "pct": 21.3
+        },
+        {
+          "digit": 9,
+          "count": 30,
+          "pct": 14.9
+        },
+        {
+          "digit": 8,
+          "count": 29,
+          "pct": 14.4
+        }
+      ],
+      "7": [
+        {
+          "digit": 7,
+          "count": 66,
+          "pct": 20.9
+        },
+        {
+          "digit": 8,
+          "count": 54,
+          "pct": 17.1
+        },
+        {
+          "digit": 9,
+          "count": 45,
+          "pct": 14.2
+        },
+        {
+          "digit": 6,
+          "count": 39,
+          "pct": 12.3
+        }
+      ],
+      "8": [
+        {
+          "digit": 8,
+          "count": 65,
+          "pct": 19.1
+        },
+        {
+          "digit": 7,
+          "count": 62,
+          "pct": 18.2
+        },
+        {
+          "digit": 9,
+          "count": 52,
+          "pct": 15.2
+        },
+        {
+          "digit": 10,
+          "count": 42,
+          "pct": 12.3
+        }
+      ],
+      "9": [
+        {
+          "digit": 10,
+          "count": 72,
+          "pct": 19.4
+        },
+        {
+          "digit": 9,
+          "count": 66,
+          "pct": 17.8
+        },
+        {
+          "digit": 8,
+          "count": 56,
+          "pct": 15.1
+        },
+        {
+          "digit": 11,
+          "count": 47,
+          "pct": 12.7
+        }
+      ],
+      "10": [
+        {
+          "digit": 10,
+          "count": 63,
+          "pct": 18.1
+        },
+        {
+          "digit": 8,
+          "count": 59,
+          "pct": 16.9
+        },
+        {
+          "digit": 9,
+          "count": 59,
+          "pct": 16.9
+        },
+        {
+          "digit": 11,
+          "count": 56,
+          "pct": 16
+        }
+      ],
+      "11": [
+        {
+          "digit": 9,
+          "count": 59,
+          "pct": 19
+        },
+        {
+          "digit": 11,
+          "count": 59,
+          "pct": 19
+        },
+        {
+          "digit": 10,
+          "count": 42,
+          "pct": 13.5
+        },
+        {
+          "digit": 12,
+          "count": 39,
+          "pct": 12.6
+        }
+      ],
+      "12": [
+        {
+          "digit": 11,
+          "count": 42,
+          "pct": 18.1
+        },
+        {
+          "digit": 12,
+          "count": 42,
+          "pct": 18.1
+        },
+        {
+          "digit": 10,
+          "count": 38,
+          "pct": 16.4
+        },
+        {
+          "digit": 13,
+          "count": 32,
+          "pct": 13.8
+        }
+      ],
+      "13": [
+        {
+          "digit": 12,
+          "count": 30,
+          "pct": 20.5
+        },
+        {
+          "digit": 11,
+          "count": 26,
+          "pct": 17.8
+        },
+        {
+          "digit": 10,
+          "count": 20,
+          "pct": 13.7
+        },
+        {
+          "digit": 13,
+          "count": 18,
+          "pct": 12.3
+        }
+      ],
+      "14": [
+        {
+          "digit": 12,
+          "count": 20,
+          "pct": 19.4
+        },
+        {
+          "digit": 13,
+          "count": 20,
+          "pct": 19.4
+        },
+        {
+          "digit": 10,
+          "count": 14,
+          "pct": 13.6
+        },
+        {
+          "digit": 14,
+          "count": 14,
+          "pct": 13.6
+        }
+      ],
+      "15": [
+        {
+          "digit": 14,
+          "count": 16,
+          "pct": 30.2
+        },
+        {
+          "digit": 10,
+          "count": 8,
+          "pct": 15.1
+        },
+        {
+          "digit": 12,
+          "count": 8,
+          "pct": 15.1
+        },
+        {
+          "digit": 13,
+          "count": 8,
+          "pct": 15.1
+        }
+      ],
+      "16": [
+        {
+          "digit": 11,
+          "count": 5,
+          "pct": 25
+        },
+        {
+          "digit": 13,
+          "count": 4,
+          "pct": 20
+        },
+        {
+          "digit": 15,
+          "count": 4,
+          "pct": 20
+        },
+        {
+          "digit": 12,
+          "count": 3,
+          "pct": 15
+        }
+      ],
+      "17": [
+        {
+          "digit": 17,
+          "count": 3,
+          "pct": 60
+        },
+        {
+          "digit": 12,
+          "count": 1,
+          "pct": 20
+        },
+        {
+          "digit": 13,
+          "count": 1,
+          "pct": 20
+        }
+      ],
+      "18": [
+        {
+          "digit": 14,
+          "count": 2,
+          "pct": 40
+        },
+        {
+          "digit": 18,
+          "count": 2,
+          "pct": 40
+        },
+        {
+          "digit": 16,
+          "count": 1,
+          "pct": 20
+        }
+      ]
+    },
+    "totalTrades": 0,
+    "wins": 0,
+    "losses": 0,
+    "jackpots": 0,
+    "l1Wins": 0,
+    "l2Wins": 0,
+    "l3Wins": 0,
+    "l4Wins": 0,
+    "l5Wins": 0,
+    "lossesOverL3": 0,
+    "gpt61Wins": 0,
+    "gpt61Total": 0,
+    "geminiWins": 0,
+    "geminiTotal": 0,
+    "byRegime": {},
+    "learnedRules": [
+      "Always ride active 3x+ Dragons cleanly with streakSide — never bet opposite on an extended Dragon.",
+      "After a 3+ streak breaks by 1 opposite draw (1-Cut), snap back to prior streak side (~54.1% continuation).",
+      "Mirror-5 palindrome (AA-B-AA) strongly returns toward s0 (~59.7% empirical).",
+      "Always select 9X singleJackpotDigit strictly from the predicted 2-number pair."
+    ],
+    "recentTrades": []
+  }
+}

@@ -51,8 +51,11 @@ import {
 import {
   requestGeminiLivePrediction,
   sendSelfLearningFeedbackToServer,
+  fetchServerAiStatus,
+  triggerDeepAiTraining,
   GeminiLiveInsight,
   GeminiPredictionPayload,
+  ServerAiStatus,
 } from './services/aiService';
 
 export default function App() {
@@ -168,9 +171,12 @@ export default function App() {
       }
     >
   >(new Map());
-  // 🧠 Live Self-Learning & Gemini 4 Hydrogen AI State
+  // 🧠 Live Self-Learning, GPT-6.1-SOL & Gemini 4 Hydrogen AI State
   const [selfLearningState, setSelfLearningState] = useState<SelfLearningState | null>(null);
   const selfLearningStateRef = useRef<SelfLearningState | null>(null);
+  const [serverAiStatus, setServerAiStatus] = useState<ServerAiStatus | null>(null);
+  const serverAiStatusRef = useRef<ServerAiStatus | null>(null);
+  const [isTrainingAi, setIsTrainingAi] = useState<boolean>(false);
   const [geminiInsight, setGeminiInsight] = useState<GeminiLiveInsight | null>(null);
   const [isGeminiLoading, setIsGeminiLoading] = useState<boolean>(false);
 
@@ -184,6 +190,8 @@ export default function App() {
   } | null>(null);
 
   const geminiPredByPeriodRef = useRef<Map<string, PredictionResult>>(new Map());
+  const aiModelUsedByPeriodRef = useRef<Map<string, string>>(new Map());
+  const memoryRuleLearnedByPeriodRef = useRef<Map<string, string>>(new Map());
   const basePredByPeriodRef = useRef<
     Map<
       string,
@@ -319,6 +327,21 @@ export default function App() {
     roundsSinceGeminiRef.current = 99;
     lastGeminiRegimeRef.current = '';
     lastGeminiPayloadRef.current = null;
+    fetchServerAiStatus(mode).then((st) => {
+      if (st) {
+        serverAiStatusRef.current = st;
+        setServerAiStatus(st);
+        if (
+          st.gpt61Configured &&
+          lastGeminiPayloadRef.current &&
+          lastPredictedIssueRef.current === lastGeminiPayloadRef.current.payload.targetPeriod &&
+          !aiModelUsedByPeriodRef.current.has(lastPredictedIssueRef.current)
+        ) {
+          const { payload, finalInitialConf, finalInitialPair } = lastGeminiPayloadRef.current;
+          runGeminiQuery(payload, finalInitialConf, finalInitialPair);
+        }
+      }
+    });
     setStats({
       wins: 0,
       jackpots: 0,
@@ -336,6 +359,20 @@ export default function App() {
       targetRunsCompleted: 0,
       singleJackpotHits: 0,
     });
+  };
+
+  const handleDeepTrainAiBrain = async () => {
+    if (!selectedMode || isTrainingAi) return;
+    setIsTrainingAi(true);
+    try {
+      const status = await triggerDeepAiTraining(selectedMode, latestDrawItemsRef.current);
+      if (status) {
+        serverAiStatusRef.current = status;
+        setServerAiStatus(status);
+      }
+    } finally {
+      setIsTrainingAi(false);
+    }
   };
 
   const handleResetStats = () => {
@@ -469,7 +506,7 @@ export default function App() {
     };
 
     updateTimer();
-    const interval = setInterval(updateTimer, 500);
+    const interval = setInterval(updateTimer, 1000);
     return () => clearInterval(interval);
   }, [selectedMode]);
 
@@ -501,13 +538,27 @@ export default function App() {
         const liveItems: DrawItem[] = await fetchLiveDrawHistory(selectedMode);
         if (!isMounted || !liveItems || liveItems.length === 0) return;
 
+        const newestLiveIssue = liveItems[0]?.issueNumber;
+        if (
+          lastProcessedIssueRef.current &&
+          newestLiveIssue === lastProcessedIssueRef.current &&
+          latestDrawItemsRef.current.length > 0 &&
+          lastPredictedIssueRef.current
+        ) {
+          setIsApiLive(true);
+          return;
+        }
+
         // Auto-save live draws into database when authenticated
         if (token) {
           syncDrawsToDatabase(token, selectedMode, liveItems).catch(() => {});
         }
 
         // Merge live API draws + DB stored draws + historical dataset
-        const items = mergeWith500Dataset([...liveItems, ...cachedDbDraws], selectedMode);
+        const items =
+          cachedDbDraws.length > 0
+            ? mergeWith500Dataset([...liveItems, ...cachedDbDraws], selectedMode)
+            : liveItems;
         cachedDbDraws = items;
         latestDrawItemsRef.current = items;
         cachedDbPredictionsRef.current = cachedDbPredictions;
@@ -761,6 +812,19 @@ export default function App() {
             if (isMounted) setSelfLearningState(updatedAiState);
 
             const latestLesson = updatedAiState.recentLessons[0]?.lesson || '';
+            const modelUsedForRound =
+              aiModelUsedByPeriodRef.current.get(cleanIssue) ||
+              aiModelUsedByPeriodRef.current.get(latestIssue) ||
+              serverAiStatusRef.current?.activeBrainModel ||
+              (serverAiStatusRef.current?.nvidiaConfigured
+                ? serverAiStatusRef.current.nvidiaModel || 'meta/llama-3.3-70b-instruct'
+                : serverAiStatusRef.current?.geminiConfigured
+                ? serverAiStatusRef.current.geminiModel || 'gemini-4-hydrogen'
+                : '34-Algo-Quant');
+            const learnedRuleForRound =
+              memoryRuleLearnedByPeriodRef.current.get(cleanIssue) ||
+              memoryRuleLearnedByPeriodRef.current.get(latestIssue);
+
             sendSelfLearningFeedbackToServer({
               gameMode: selectedMode,
               period: latestIssue,
@@ -768,12 +832,24 @@ export default function App() {
               level: levelAtPred,
               basePred: baseMeta?.basePred || predForThisRound,
               aiPred: predForThisRound,
+              predictedPair: predNumbersForThisRound,
+              predictedDigit: savedPredData.singleJackpotDigit,
               geminiPred: geminiPredUsed,
+              modelUsed: modelUsedForRound,
+              confidence: confForThisRound,
               actualNumber: num,
               actualSize,
               outcome,
               lesson: latestLesson,
-            }).catch(() => {});
+              memoryRuleLearned: learnedRuleForRound,
+            })
+              .then((updatedServerStatus) => {
+                if (updatedServerStatus && isMounted) {
+                  serverAiStatusRef.current = updatedServerStatus;
+                  setServerAiStatus(updatedServerStatus);
+                }
+              })
+              .catch(() => {});
           }
         }
 
@@ -900,7 +976,7 @@ export default function App() {
             }).catch(() => {});
           }
 
-          // Query live Gemini Self-Learning LLM asynchronously with smart quota-saving throttle
+          // Query Live Commander AI (gpt-6.1-sol unthrottled every round, or Gemini fallback with quota guard)
           const aiCycles = curAiState.cyclesTotal || 0;
           const aiU2Wins = curAiState.l1Wins + curAiState.l2Wins;
           const aiU3Wins = aiU2Wins + curAiState.l3Wins;
@@ -910,10 +986,40 @@ export default function App() {
             currentLevel: currentLossLevelRef.current,
             isK3,
             patternFeatures: boost.patternFeatures,
+            recent80Numbers: recentNumbers.slice(0, 80),
+            recent80Sizes: recentNumbers.slice(0, 80).map((n) => get_big_small(n, isK3)),
             basePrediction: nextPredObj.prediction,
             selfLearnedPrediction: boost.boostedPrediction,
+            selfLearnedPair: finalInitialPair,
             selfLearnedDigit: boost.boostedDigit,
             selfLearnedReason: boost.boostReason,
+            conservativeMode: nextPredObj.conservativeMode,
+            recoveryMode: recoveryModeRef.current,
+            trendPattern: nextPredObj.trendPattern?.pattern || 'NEUTRAL',
+            patternMatrixSummary: nextPredObj.backtestSummary?.patternMatrix3To10
+              ? {
+                  totalCatalogTransitions:
+                    nextPredObj.backtestSummary.patternMatrix3To10.totalCatalogTransitions,
+                  dominantLength: nextPredObj.backtestSummary.patternMatrix3To10.dominantLength,
+                  archetypeTag: nextPredObj.backtestSummary.patternMatrix3To10.archetypeTag,
+                  recommendedSize: nextPredObj.backtestSummary.patternMatrix3To10.recommendedSize,
+                  recoveryShiftSize:
+                    nextPredObj.backtestSummary.patternMatrix3To10.recoveryShiftSize,
+                  estimatedU2FixRate:
+                    nextPredObj.backtestSummary.patternMatrix3To10.estimatedU2FixRate,
+                  estimatedU3FixRate:
+                    nextPredObj.backtestSummary.patternMatrix3To10.estimatedU3FixRate,
+                }
+              : undefined,
+            dtrSummary: nextPredObj.dtrAnalysis
+              ? {
+                  patternType: nextPredObj.dtrAnalysis.patternType,
+                  winProbabilityThreshold: nextPredObj.dtrAnalysis.winProbabilityThreshold,
+                  trendBias: nextPredObj.dtrAnalysis.trendBias || undefined,
+                  under2RecoveryArmed: nextPredObj.dtrAnalysis.under2RecoveryArmed,
+                  quantumDriftSummary: nextPredObj.dtrAnalysis.quantumDrift?.summary,
+                }
+              : undefined,
             userCalcDetail: nextPredObj.userCalcDetail,
             backtestSummary: nextPredObj.backtestSummary
               ? {
@@ -925,7 +1031,7 @@ export default function App() {
                   entrySignal: nextPredObj.backtestSummary.entrySignal,
                   entryReason: nextPredObj.backtestSummary.entryReason,
                   digitProbabilities: nextPredObj.backtestSummary.digitProbabilities,
-                  topStrategies: nextPredObj.backtestSummary.strategyRankings.slice(0, 6),
+                  topStrategies: nextPredObj.backtestSummary.strategyRankings.slice(0, 12),
                 }
               : undefined,
             selfLearningSummary: {
@@ -948,16 +1054,24 @@ export default function App() {
 
           const nowMs = Date.now();
           const inCooldown = nowMs < geminiCooldownUntilRef.current;
+          const statusLoaded = serverAiStatusRef.current !== null;
+          const hasNvidiaCommander = Boolean(serverAiStatusRef.current?.nvidiaConfigured);
+          const hasGeminiCommander = Boolean(serverAiStatusRef.current?.geminiConfigured);
+          const hasGpt61Commander = Boolean(serverAiStatusRef.current?.gpt61Configured);
           const regimeChanged =
             !lastGeminiRegimeRef.current ||
             boost.patternFeatures.regime !== lastGeminiRegimeRef.current;
-          const shouldCallGemini =
-            !inCooldown &&
-            (currentLossLevelRef.current >= 2 ||
-              regimeChanged ||
-              roundsSinceGeminiRef.current >= 4);
+          const shouldCallAi =
+            !statusLoaded ||
+            hasNvidiaCommander ||
+            hasGpt61Commander ||
+            (!inCooldown &&
+              (hasGeminiCommander ||
+                currentLossLevelRef.current >= 2 ||
+                regimeChanged ||
+                roundsSinceGeminiRef.current >= 2));
 
-          if (!shouldCallGemini) {
+          if (!shouldCallAi) {
             if (!inCooldown) {
               roundsSinceGeminiRef.current += 1;
             }
@@ -994,6 +1108,13 @@ export default function App() {
         setIsGeminiLoading(false);
         setGeminiInsight(insight);
 
+        fetchServerAiStatus(payload.gameMode).then((st) => {
+          if (st) {
+            serverAiStatusRef.current = st;
+            setServerAiStatus(st);
+          }
+        });
+
         if (!insight.ok) {
           if (
             insight.errorCode === 'QUOTA_COOLDOWN' ||
@@ -1012,38 +1133,83 @@ export default function App() {
           insight.prediction &&
           lastPredictedIssueRef.current === payload.targetPeriod
         ) {
-          geminiPredByPeriodRef.current.set(payload.targetPeriod, insight.prediction);
+          const isDragon3 = payload.patternFeatures.streakLength >= 3;
+          const dragonLockedSide = payload.patternFeatures.streakSide;
+          const fusedSize: PredictionResult = isDragon3
+            ? dragonLockedSide
+            : insight.prediction;
+
+          geminiPredByPeriodRef.current.set(payload.targetPeriod, fusedSize);
+          aiModelUsedByPeriodRef.current.set(
+            payload.targetPeriod,
+            insight.model ||
+              (insight.provider === 'NVIDIA_NIM'
+                ? 'meta/llama-3.3-70b-instruct'
+                : insight.provider === 'XINGCHI_GPT61_SOL'
+                ? 'gpt-6.1-sol'
+                : 'gemini-4-hydrogen')
+          );
+          if (insight.memoryRuleLearned) {
+            memoryRuleLearnedByPeriodRef.current.set(payload.targetPeriod, insight.memoryRuleLearned);
+          }
+
           const lvlNow = currentLossLevelRef.current;
-          const geminiAgreed = insight.prediction === payload.selfLearnedPrediction;
+          const isNvidiaCommander = insight.provider === 'NVIDIA_NIM';
+          const isGeminiCommander = insight.provider === 'GEMINI';
+          const isGpt61Commander = insight.provider === 'XINGCHI_GPT61_SOL';
+          const aiAgreed = fusedSize === payload.selfLearnedPrediction;
           const quantConsensusWeak =
             fallbackConf < 91 &&
             payload.backtestSummary?.entrySignal !== 'SURESHOT_LOCK';
-          const shouldAdoptGemini =
-            geminiAgreed ||
-            (lvlNow >= 2 && (insight.confidence ?? 0) >= 93) ||
-            (quantConsensusWeak && (insight.confidence ?? 0) >= 94);
+          const shouldAdoptAi =
+            isNvidiaCommander ||
+            isGpt61Commander ||
+            aiAgreed ||
+            (lvlNow >= 2 && (insight.confidence ?? 0) >= 92) ||
+            (quantConsensusWeak && (insight.confidence ?? 0) >= 93) ||
+            (isGeminiCommander && (insight.confidence ?? 0) >= 94);
 
-          if (shouldAdoptGemini) {
-            const fusedSize = insight.prediction;
+          if (shouldAdoptAi) {
             const fusedConf = Math.max(fallbackConf, insight.confidence ?? fallbackConf);
             const fallbackSelected =
               fusedSize === payload.selfLearnedPrediction
-                ? { pair: fallbackPair, singleDigit: fallbackPair.includes(payload.selfLearnedDigit) ? payload.selfLearnedDigit : fallbackPair[0] }
+                ? {
+                    pair: fallbackPair,
+                    singleDigit: fallbackPair.includes(payload.selfLearnedDigit)
+                      ? payload.selfLearnedDigit
+                      : fallbackPair[0],
+                  }
                 : selectBestPairAndSingleDigit(
                     fusedSize,
                     payload.patternFeatures.last20Numbers || [],
                     payload.backtestSummary?.digitProbabilities,
                     payload.isK3
                   );
-            const fusedPair: [number, number] = fallbackSelected.pair;
+
+            const validAiPair =
+              Array.isArray(insight.pair) &&
+              insight.pair.length === 2 &&
+              insight.pair[0] !== insight.pair[1] &&
+              get_big_small(insight.pair[0], payload.isK3) === fusedSize &&
+              get_big_small(insight.pair[1], payload.isK3) === fusedSize
+                ? ([Math.min(insight.pair[0], insight.pair[1]), Math.max(insight.pair[0], insight.pair[1])] as [number, number])
+                : null;
+
+            const fusedPair: [number, number] = validAiPair || fallbackSelected.pair;
             const candidateDigit = insight.singleDigit ?? fallbackSelected.singleDigit;
             const fusedDigit = fusedPair.includes(candidateDigit)
               ? candidateDigit
               : fallbackSelected.singleDigit;
-            const modelTag = insight.model?.includes('flash-lite') ? 'Gemini-Lite' : 'Gemini-4';
-            const fusedRule = `${modelTag} + SelfLearn (${
+            const modelTag = isNvidiaCommander
+              ? 'NVIDIA-NIM'
+              : isGpt61Commander
+              ? 'GPT-6.1-SOL'
+              : insight.model?.includes('flash-lite')
+              ? 'Gemini-Lite'
+              : 'Gemini-4';
+            const fusedRule = `${modelTag} + A-Z Brain (${
               insight.detectedPattern || payload.patternFeatures.regime
-            })`;
+            })${isDragon3 ? ` · Dragon ${payload.patternFeatures.streakLength}x Lock` : ''}`;
 
             const updatedRecord = {
               pred: fusedSize,
@@ -1089,7 +1255,7 @@ export default function App() {
   };
 
   return (
-    <div className="relative w-full min-h-[100dvh] overflow-x-hidden nb-canvas text-[#111318] select-none">
+    <div className="relative w-full min-h-[100dvh] overflow-x-clip nb-canvas text-[#111318] select-none">
       {/* 🚀 STEP 0: 10-SECOND HACKER & QUANTUM DECODING BOOT SEQUENCE */}
       {!introCompleted && (
         <HackerBootSequence
@@ -1164,7 +1330,10 @@ export default function App() {
             geminiInsight={geminiInsight}
             isGeminiLoading={isGeminiLoading}
             selfLearningState={selfLearningState}
+            serverAiStatus={serverAiStatus}
+            isTrainingAi={isTrainingAi}
             onAskGeminiNow={handleAskGeminiNow}
+            onDeepTrainAi={handleDeepTrainAiBrain}
             celebrationResult={celebrationResult}
             onDismissCelebration={() => setCelebrationResult(null)}
             recoveryMode={recoveryMode}

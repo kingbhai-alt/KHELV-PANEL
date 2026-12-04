@@ -511,6 +511,12 @@ export function computeSelfLearningBoost(
     }
   }
 
+  // Strict Zero Opposite-Dragon Guardrail (all levels L1-L5): whenever streakLength >= 3, ride with streakSide
+  if (patternFeatures.streakLength >= 3) {
+    boostedPrediction = patternFeatures.streakSide;
+    boostReason = `${recoveryMode ? '[RECOVERY MODE] ' : ''}L${lvl} Active ${patternFeatures.streakLength}x Dragon Lock -> ${patternFeatures.streakSide}`;
+  }
+
   // Strictly derive boostedPair & boostedDigit so single-digit prediction is ALWAYS one of the 2 numbers in boostedPair!
   const eligiblePool = isK3
     ? boostedPrediction === 'BIG'

@@ -49,8 +49,8 @@
     "createdAt": 1791979140232,
     "expiresAt": 4945579140000,
     "boundDeviceId": null,
-    "firstActivatedAt": 1796249533962,
-    "lastSeenAt": 1796249554755,
+    "firstActivatedAt": 1796326700871,
+    "lastSeenAt": 1796326700871,
     "isRevoked": false,
     "boundDeviceLabel": "Linux Workstation (Desktop) - Chrome"
   },
@@ -106,7 +106,7 @@
     "expiresAt": 4949243290000,
     "boundDeviceId": "DEV-BF2C-D665-A20A-1D8F",
     "firstActivatedAt": 1796041836835,
-    "lastSeenAt": 1796222783563,
+    "lastSeenAt": 1796375381446,
     "isRevoked": false,
     "boundDeviceLabel": "Windows PC (Desktop) - Chrome"
   },

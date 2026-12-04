@@ -132,60 +132,74 @@ export function getLiveBatch20261129NightDrawItems(type: WinGoMode): DrawItem[] 
   return recordsToDrawItems(LIVE_BATCH_20261129_NIGHT, type);
 }
 
-export function mergeWith500Dataset(liveItems: DrawItem[], type: WinGoMode): DrawItem[] {
+const staticDatasetCache = new Map<WinGoMode, DrawItem[]>();
+
+function compareIssueDesc(aIssue: string, bIssue: string): number {
+  const da = aIssue.replace(/\D/g, '') || '0';
+  const db = bIssue.replace(/\D/g, '') || '0';
+  if (da.length !== db.length) return db.length - da.length;
+  if (db > da) return 1;
+  if (db < da) return -1;
+  return 0;
+}
+
+function getStaticBaseDataset(type: WinGoMode): DrawItem[] {
+  const cached = staticDatasetCache.get(type);
+  if (cached) return cached;
+
   const map = new Map<string, DrawItem>();
-  // 1. Populate with the existing JaiClub historical buffer
   for (const seedItem of getJaiClub500DrawItems(type)) {
-    if (seedItem.issueNumber) {
-      map.set(seedItem.issueNumber, seedItem);
-    }
+    if (seedItem.issueNumber) map.set(seedItem.issueNumber, seedItem);
   }
-  // 2. Integrate the additional 500-round 2026-11-27 Kurma historical buffer (deduplicated by period)
   for (const extraItem of getKurma20261127DrawItems(type)) {
     if (extraItem.issueNumber && !map.has(extraItem.issueNumber)) {
       map.set(extraItem.issueNumber, extraItem);
     }
   }
-  // 3. Integrate the 2026-11-27 night 1-min batch (deduplicated by period)
   for (const nightItem of getLiveBatch20261127NightDrawItems(type)) {
     if (nightItem.issueNumber && !map.has(nightItem.issueNumber)) {
       map.set(nightItem.issueNumber, nightItem);
     }
   }
-  // 4. Integrate the 2026-11-28 .. 2026-11-29 598-round real 1-min batch (deduplicated by period)
   for (const latestBatchItem of getLiveBatch20261128_29DrawItems(type)) {
     if (latestBatchItem.issueNumber && !map.has(latestBatchItem.issueNumber)) {
       map.set(latestBatchItem.issueNumber, latestBatchItem);
     }
   }
-  // 5. Integrate the 2026-11-29 10415..10814 400-round real 1-min batch (deduplicated by period)
   for (const midBatchItem of getLiveBatch20261129MidDrawItems(type)) {
     if (midBatchItem.issueNumber && !map.has(midBatchItem.issueNumber)) {
       map.set(midBatchItem.issueNumber, midBatchItem);
     }
   }
-  // 6. Integrate the 2026-11-29..30 10826..11425 600-round real 1-min batch (deduplicated by period)
   for (const nightLateBatchItem of getLiveBatch20261129NightDrawItems(type)) {
     if (nightLateBatchItem.issueNumber && !map.has(nightLateBatchItem.issueNumber)) {
       map.set(nightLateBatchItem.issueNumber, nightLateBatchItem);
     }
   }
-  // 7. Overlay live API / DB items (live takes priority on matching period)
+
+  const sorted = Array.from(map.values()).sort((a, b) => compareIssueDesc(a.issueNumber, b.issueNumber));
+  staticDatasetCache.set(type, sorted);
+  return sorted;
+}
+
+export function mergeWith500Dataset(liveItems: DrawItem[], type: WinGoMode): DrawItem[] {
+  const baseList = getStaticBaseDataset(type);
+  if (!liveItems || liveItems.length === 0) {
+    return baseList.slice(0, 25000);
+  }
+
+  const map = new Map<string, DrawItem>();
+  for (const item of baseList) {
+    map.set(item.issueNumber, item);
+  }
   for (const liveItem of liveItems) {
     if (liveItem.issueNumber) {
       map.set(liveItem.issueNumber, liveItem);
     }
   }
+
   const merged = Array.from(map.values());
-  merged.sort((a, b) => {
-    try {
-      const ba = BigInt(a.issueNumber.replace(/\D/g, '') || '0');
-      const bb = BigInt(b.issueNumber.replace(/\D/g, '') || '0');
-      return bb > ba ? 1 : bb < ba ? -1 : 0;
-    } catch {
-      return 0;
-    }
-  });
+  merged.sort((a, b) => compareIssueDesc(a.issueNumber, b.issueNumber));
   return merged.slice(0, 25000);
 }
 

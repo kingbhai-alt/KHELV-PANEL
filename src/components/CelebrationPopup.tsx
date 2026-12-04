@@ -56,7 +56,7 @@ export const CelebrationPopup: React.FC<CelebrationPopupProps> = ({
           animate={{ opacity: 1 }}
           exit={{ opacity: 0, transition: { duration: 0.25 } }}
           onClick={onClose}
-          className="fixed inset-0 z-[780] flex items-center justify-center p-4 bg-[#111318]/65 backdrop-blur-sm cursor-pointer select-none overflow-hidden"
+          className="fixed inset-0 z-[780] flex items-center justify-center p-4 bg-[#111318]/75 cursor-pointer select-none overflow-hidden"
         >
           {/* Animated Shockwave Ring */}
           <motion.div
@@ -101,11 +101,10 @@ export const CelebrationPopup: React.FC<CelebrationPopupProps> = ({
 
           {/* Neo-Brutalist Outcome Card */}
           <motion.div
-            layout
-            initial={{ opacity: 0, scale: 0.84, y: 26 }}
+            initial={{ opacity: 0, scale: 0.88, y: 20 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.92, y: -14 }}
-            transition={{ type: 'spring', stiffness: 360, damping: 24 }}
+            exit={{ opacity: 0, scale: 0.94, y: -12 }}
+            transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
             onClick={(e) => e.stopPropagation()}
             className="relative w-full max-w-sm p-6 sm:p-7 rounded-[28px] text-center bg-white border-2 border-[#111318] shadow-[6px_6px_0px_#111318] text-[#111318]"
           >

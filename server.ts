@@ -21,6 +21,17 @@ import { LIVE_BATCH_20261127_NIGHT } from './src/data/liveBatch20261127Night.ts'
 import { LIVE_BATCH_20261128_29 } from './src/data/liveBatch20261128_29.ts';
 import { LIVE_BATCH_20261129_MID } from './src/data/liveBatch20261129Mid.ts';
 import { LIVE_BATCH_20261129_NIGHT } from './src/data/liveBatch20261129Night.ts';
+import {
+  appendLearnedRulesToAiBrain,
+  bootstrapAiBrainFromHistory,
+  buildAiBrainPromptContext,
+  createEmptyAiBrainState,
+  ModeAiBrainState,
+  recordGeminiAttemptInAiBrain,
+  recordGpt61AttemptInAiBrain,
+  recordNvidiaAttemptInAiBrain,
+  recordTradeInAiBrain,
+} from './src/logic/aiBrainMemory.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -347,28 +358,192 @@ function verifyKeySignature(keyString: string): {
   };
 }
 
-// Initialize licenses
+// Initialize licenses (no insecure auto-seeded demo keys — only Admin Panel / valid existing keys unlock)
 loadLicenses();
 
-// Seed initial default test keys if empty
-if (licenseDb.size === 0) {
-  generateSignedLicenseKey('30D', 'VIP');
-  generateSignedLicenseKey('7D', 'VIP');
-  generateSignedLicenseKey('1D', 'VIP');
-  generateSignedLicenseKey('LIFETIME', 'ADMIN');
+// SSRF-safe URL validation helpers for XingChi & Remote Admin Panel Sync
+function getValidatedXingChiEndpoint(): string {
+  const fallback = 'https://api.xingchiapi.com/v1/chat/completions';
+  const rawBase = process.env.XINGCHI_BASE_URL?.trim();
+  if (!rawBase) return fallback;
+  try {
+    const parsed = new URL(rawBase);
+    if (parsed.protocol !== 'https:') return fallback;
+    const host = parsed.hostname.toLowerCase();
+    if (host !== 'api.xingchiapi.com' && !host.endsWith('.xingchiapi.com')) {
+      return fallback;
+    }
+    const cleanPath = parsed.pathname.replace(/\/+$/, '');
+    if (cleanPath.endsWith('/chat/completions')) {
+      return `${parsed.origin}${cleanPath}`;
+    }
+    if (cleanPath.endsWith('/v1')) {
+      return `${parsed.origin}${cleanPath}/chat/completions`;
+    }
+    return `${parsed.origin}/v1/chat/completions`;
+  } catch {
+    return fallback;
+  }
+}
+
+function getValidatedNvidiaEndpoint(): string {
+  const fallback = 'https://integrate.api.nvidia.com/v1/chat/completions';
+  const rawBase = process.env.NVIDIA_BASE_URL?.trim();
+  if (!rawBase) return fallback;
+  try {
+    const parsed = new URL(rawBase);
+    if (parsed.protocol !== 'https:') return fallback;
+    const host = parsed.hostname.toLowerCase();
+    if (host !== 'integrate.api.nvidia.com' && !host.endsWith('.api.nvidia.com')) {
+      return fallback;
+    }
+    const cleanPath = parsed.pathname.replace(/\/+$/, '');
+    if (cleanPath.endsWith('/chat/completions')) {
+      return `${parsed.origin}${cleanPath}`;
+    }
+    if (cleanPath.endsWith('/v1')) {
+      return `${parsed.origin}${cleanPath}/chat/completions`;
+    }
+    return `${parsed.origin}/v1/chat/completions`;
+  } catch {
+    return fallback;
+  }
+}
+
+function getValidatedAdminPanelSyncUrl(): string | null {
+  const raw = process.env.ADMIN_PANEL_URL?.trim();
+  if (!raw) return null;
+  try {
+    const parsed = new URL(raw);
+    if (parsed.protocol !== 'https:') return null;
+    const host = parsed.hostname.toLowerCase();
+    if (
+      host === 'localhost' ||
+      host === '127.0.0.1' ||
+      host === '::1' ||
+      host.startsWith('10.') ||
+      host.startsWith('192.168.') ||
+      host.startsWith('169.254.') ||
+      /^172\.(1[6-9]|2\d|3[01])\./.test(host)
+    ) {
+      return null;
+    }
+    return parsed.origin;
+  } catch {
+    return null;
+  }
+}
+
+function isAuthorizedAdminSync(req: express.Request): boolean {
+  const syncSecret =
+    process.env.ADMIN_PANEL_SYNC_TOKEN?.trim() ||
+    process.env.LICENSE_ADMIN_SECRET?.trim();
+  if (!syncSecret) return false;
+  const authHeader = String(req.headers.authorization || '');
+  const bearer = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+  const xSync = String(req.headers['x-sync-token'] || '').trim();
+  const candidate = bearer || xSync;
+  if (!candidate) return false;
+  return timingSafeStringMatch(candidate, syncSecret);
+}
+
+// Per-IP License Verify Rate Limiter (prevents brute-force guessing)
+const verifyFailBuckets = new Map<string, { count: number; resetAt: number }>();
+
+function getClientIp(req: express.Request): string {
+  const xff = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
+  return xff || req.ip || req.socket.remoteAddress || 'unknown';
+}
+
+function isRateLimitedVerify(ip: string): boolean {
+  const entry = verifyFailBuckets.get(ip);
+  if (!entry) return false;
+  if (Date.now() > entry.resetAt) {
+    verifyFailBuckets.delete(ip);
+    return false;
+  }
+  return entry.count >= 15;
+}
+
+function recordVerifyFailure(ip: string): void {
+  const now = Date.now();
+  const entry = verifyFailBuckets.get(ip);
+  if (!entry || now > entry.resetAt) {
+    verifyFailBuckets.set(ip, { count: 1, resetAt: now + 5 * 60 * 1000 });
+  } else {
+    entry.count += 1;
+  }
+}
+
+function clearVerifyFailures(ip: string): void {
+  verifyFailBuckets.delete(ip);
+}
+
+async function checkRemoteAdminPanelKey(params: {
+  licenseKey: string;
+  deviceId: string;
+  hardwareSig: string;
+}): Promise<{
+  checked: boolean;
+  valid?: boolean;
+  revoked?: boolean;
+  expiresAt?: number;
+  tier?: 'VIP' | 'PREMIUM' | 'ENTERPRISE' | 'ADMIN' | 'USER';
+  duration?: string;
+  targetDeviceId?: string | null;
+  message?: string;
+}> {
+  const origin = getValidatedAdminPanelSyncUrl();
+  const syncToken = process.env.ADMIN_PANEL_SYNC_TOKEN?.trim();
+  if (!origin || !syncToken) return { checked: false };
+  try {
+    const resp = await fetch(`${origin}/api/sync/verify-key`, {
+      method: 'POST',
+      signal: AbortSignal.timeout(3500),
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${syncToken}`,
+        'X-Sync-Token': syncToken,
+      },
+      body: JSON.stringify(params),
+    });
+    if (!resp.ok) return { checked: false };
+    const data = await resp.json();
+    return {
+      checked: true,
+      valid: Boolean(data.valid),
+      revoked: Boolean(data.revoked),
+      expiresAt: typeof data.expiresAt === 'number' ? data.expiresAt : undefined,
+      tier: data.tier,
+      duration: data.duration,
+      targetDeviceId: data.targetDeviceId ?? null,
+      message: data.message,
+    };
+  } catch {
+    return { checked: false };
+  }
 }
 
 async function startServer() {
   const app = express();
   const PORT = process.env.PORT || 3000;
 
-  app.use(express.json());
+  app.use(express.json({ limit: '2mb' }));
 
   // =========================================================================
   // 🔐 LICENSE AUTHENTICATION & STRICT HARDWARE DEVICE-LOCK ENDPOINT
   // =========================================================================
-  app.post('/api/license/verify', (req, res) => {
+  app.post('/api/license/verify', async (req, res) => {
     try {
+      const clientIp = getClientIp(req);
+      if (isRateLimitedVerify(clientIp)) {
+        return res.status(429).json({
+          valid: false,
+          error: 'RATE_LIMITED',
+          message: 'Too many failed license verification attempts. Wait 5 minutes and try again.',
+        });
+      }
+
       const { licenseKey, deviceFingerprint, hardwareSig, deviceLabel } = req.body || {};
 
       if (!licenseKey || typeof licenseKey !== 'string') {
@@ -394,6 +569,7 @@ async function startServer() {
 
       // Check 1: Admin Key / Secret
       if (isAdminPasscodeOrKey(cleanKey) || isAdminPasscodeOrKey(coreKey)) {
+        clearVerifyFailures(clientIp);
         const expMs = Date.now() + 100 * 365 * 86400 * 1000;
         const authToken = issueLicenseSessionToken({
           keyId: 'JJS-MASTER-ADMIN',
@@ -423,54 +599,96 @@ async function startServer() {
         });
       }
 
-      // Check 2: Check in License Database or Verify Cryptographic Signature
+      // Check 2: Optional Real-Time Remote Admin Panel Sync Verification
+      const remoteCheck = await checkRemoteAdminPanelKey({
+        licenseKey: cleanKey,
+        deviceId: cleanDeviceId,
+        hardwareSig: cleanHwSig,
+      });
+      if (remoteCheck.checked && !remoteCheck.valid) {
+        recordVerifyFailure(clientIp);
+        return res.status(403).json({
+          valid: false,
+          error: remoteCheck.revoked ? 'KEY_INVALID' : 'KEY_INVALID',
+          message: remoteCheck.message || 'SECURITY ERROR: Key rejected or revoked by KHELV Admin Panel.',
+        });
+      }
+
+      // Check 3: Check in License Database or Verify Cryptographic Admin Panel Signature
       let record = licenseDb.get(cleanKey) || licenseDb.get(coreKey);
 
       if (!record) {
         const cryptoCheck = verifyKeySignature(cleanKey);
         if (!cryptoCheck.valid || !cryptoCheck.kid || !cryptoCheck.expiresAtMs) {
-          return res.status(403).json({
-            valid: false,
-            error: 'KEY_INVALID',
-            message: 'SECURITY ERROR: Invalid or forged license key signature. Access denied.',
-          });
-        }
-
-        if (cryptoCheck.hwTag) {
-          const actualTag = crypto
-            .createHash('sha256')
-            .update(cleanDeviceId)
-            .digest('hex')
-            .slice(0, 8)
-            .toUpperCase();
-          if (actualTag !== cryptoCheck.hwTag) {
+          if (remoteCheck.checked && remoteCheck.valid) {
+            record = {
+              keyId: `SYNC-${crypto.createHash('sha256').update(cleanKey).digest('hex').slice(0, 8).toUpperCase()}`,
+              licenseKey: cleanKey,
+              tier: remoteCheck.tier || 'VIP',
+              duration: remoteCheck.duration || '7D',
+              durationSeconds: remoteCheck.expiresAt
+                ? Math.max(60, Math.floor((remoteCheck.expiresAt - Date.now()) / 1000))
+                : 7 * 86400,
+              createdAt: Date.now(),
+              expiresAt: remoteCheck.expiresAt || Date.now() + 7 * 86400 * 1000,
+              boundDeviceId: remoteCheck.targetDeviceId || cleanDeviceId,
+              boundHardwareSig: null,
+              targetDeviceId: remoteCheck.targetDeviceId || null,
+              firstActivatedAt: null,
+              lastSeenAt: null,
+              isRevoked: false,
+            };
+            licenseDb.set(cleanKey, record);
+            licenseDb.set(coreKey, record);
+            licenseDb.set(record.keyId, record);
+          } else {
+            recordVerifyFailure(clientIp);
             return res.status(403).json({
               valid: false,
-              error: 'DEVICE_LOCKED',
-              message: 'DEVICE MISMATCH ERROR: This license key is cryptographically locked to a different hardware Device ID.',
+              error: 'KEY_INVALID',
+              message: 'SECURITY ERROR: Only official KHELV Admin Panel keys are accepted. Access denied.',
             });
           }
-        }
+        } else {
+          if (cryptoCheck.hwTag) {
+            const actualTag = crypto
+              .createHash('sha256')
+              .update(cleanDeviceId)
+              .digest('hex')
+              .slice(0, 8)
+              .toUpperCase();
+            if (actualTag !== cryptoCheck.hwTag) {
+              recordVerifyFailure(clientIp);
+              return res.status(403).json({
+                valid: false,
+                error: 'DEVICE_LOCKED',
+                message: 'DEVICE MISMATCH ERROR: This license key is cryptographically locked to a different hardware Device ID.',
+              });
+            }
+          }
 
-        record = {
-          keyId: cryptoCheck.kid,
-          licenseKey: cleanKey,
-          tier: cryptoCheck.tier || 'VIP',
-          duration: cryptoCheck.duration || '7D',
-          durationSeconds: Math.floor((cryptoCheck.expiresAtMs - Date.now()) / 1000),
-          createdAt: Date.now(),
-          expiresAt: cryptoCheck.expiresAtMs,
-          boundDeviceId: cryptoCheck.hwTag ? cleanDeviceId : null,
-          boundHardwareSig: null,
-          targetDeviceId: cryptoCheck.hwTag ? cleanDeviceId : null,
-          firstActivatedAt: null,
-          lastSeenAt: null,
-          isRevoked: false,
-        };
-        licenseDb.set(cleanKey, record);
-        licenseDb.set(coreKey, record);
-        licenseDb.set(record.keyId, record);
+          record = {
+            keyId: cryptoCheck.kid,
+            licenseKey: cleanKey,
+            tier: cryptoCheck.tier || 'VIP',
+            duration: cryptoCheck.duration || '7D',
+            durationSeconds: Math.floor((cryptoCheck.expiresAtMs - Date.now()) / 1000),
+            createdAt: Date.now(),
+            expiresAt: cryptoCheck.expiresAtMs,
+            boundDeviceId: cryptoCheck.hwTag ? cleanDeviceId : null,
+            boundHardwareSig: null,
+            targetDeviceId: cryptoCheck.hwTag ? cleanDeviceId : null,
+            firstActivatedAt: null,
+            lastSeenAt: null,
+            isRevoked: false,
+          };
+          licenseDb.set(cleanKey, record);
+          licenseDb.set(coreKey, record);
+          licenseDb.set(record.keyId, record);
+        }
       }
+
+      clearVerifyFailures(clientIp);
 
       // Check 3: Revocation
       if (record.isRevoked) {
@@ -684,6 +902,137 @@ async function startServer() {
       expiresAt: generated.expiresAt,
       formattedExpiry: new Date(generated.expiresAt).toLocaleString(),
     });
+  });
+
+  // =========================================================================
+  // 🔄 EXTERNAL ADMIN PANEL LIVE SYNC BRIDGE (/api/sync/*)
+  // =========================================================================
+  app.get('/api/sync/status', (req, res) => {
+    if (!isAuthorizedAdminSync(req)) {
+      return res.status(401).json({ ok: false, error: 'Unauthorized sync request' });
+    }
+    const uniqueRecords = Array.from(new Set(licenseDb.values()));
+    return res.json({
+      ok: true,
+      service: 'KHELV GAME PENEL',
+      totalKeys: uniqueRecords.length,
+      activeKeys: uniqueRecords.filter((r) => !r.isRevoked && Date.now() < r.expiresAt).length,
+      signingSecretConfigured: Boolean(process.env.LICENSE_SIGNING_SECRET?.trim()),
+      timestamp: Date.now(),
+    });
+  });
+
+  app.post('/api/sync/register-key', (req, res) => {
+    if (!isAuthorizedAdminSync(req)) {
+      return res.status(401).json({ ok: false, error: 'Unauthorized sync request' });
+    }
+    const {
+      licenseKey,
+      keyId,
+      tier = 'VIP',
+      duration = '7D',
+      expiresAt,
+      targetDeviceId = null,
+    } = req.body || {};
+
+    if (!licenseKey || typeof licenseKey !== 'string') {
+      return res.status(400).json({ ok: false, error: 'licenseKey is required' });
+    }
+
+    const cleanKey = licenseKey.trim().toUpperCase();
+    const coreKey = normalizeLicenseKey(cleanKey);
+    const expMs =
+      typeof expiresAt === 'number' && expiresAt > Date.now()
+        ? expiresAt
+        : Date.now() + 7 * 86400 * 1000;
+    const cleanTarget =
+      typeof targetDeviceId === 'string' && targetDeviceId.trim()
+        ? targetDeviceId.trim().toUpperCase()
+        : null;
+    const finalKeyId =
+      typeof keyId === 'string' && keyId.trim()
+        ? keyId.trim().toUpperCase()
+        : `KLP-${crypto.createHash('sha256').update(cleanKey).digest('hex').slice(0, 8).toUpperCase()}`;
+
+    const record: LicenseRecord = {
+      keyId: finalKeyId,
+      licenseKey: cleanKey,
+      tier,
+      duration,
+      durationSeconds: Math.max(60, Math.floor((expMs - Date.now()) / 1000)),
+      createdAt: Date.now(),
+      expiresAt: expMs,
+      boundDeviceId: cleanTarget,
+      boundHardwareSig: null,
+      targetDeviceId: cleanTarget,
+      firstActivatedAt: null,
+      lastSeenAt: null,
+      isRevoked: false,
+    };
+
+    licenseDb.set(cleanKey, record);
+    licenseDb.set(coreKey, record);
+    licenseDb.set(record.keyId, record);
+    saveLicenses();
+    return res.json({ ok: true, keyId: record.keyId, expiresAt: record.expiresAt });
+  });
+
+  app.post('/api/sync/revoke-key', (req, res) => {
+    if (!isAuthorizedAdminSync(req)) {
+      return res.status(401).json({ ok: false, error: 'Unauthorized sync request' });
+    }
+    const { licenseKey, keyId } = req.body || {};
+    const cleanKey = typeof licenseKey === 'string' ? licenseKey.trim().toUpperCase() : '';
+    const coreKey = cleanKey ? normalizeLicenseKey(cleanKey) : '';
+    const record =
+      (cleanKey ? licenseDb.get(cleanKey) : undefined) ||
+      (coreKey ? licenseDb.get(coreKey) : undefined) ||
+      (keyId ? licenseDb.get(String(keyId).trim().toUpperCase()) : undefined);
+    if (!record) {
+      return res.status(404).json({ ok: false, error: 'Key not found' });
+    }
+    record.isRevoked = true;
+    saveLicenses();
+    return res.json({ ok: true, keyId: record.keyId, revoked: true });
+  });
+
+  app.post('/api/sync/unbind-device', (req, res) => {
+    if (!isAuthorizedAdminSync(req)) {
+      return res.status(401).json({ ok: false, error: 'Unauthorized sync request' });
+    }
+    const { licenseKey, keyId } = req.body || {};
+    const cleanKey = typeof licenseKey === 'string' ? licenseKey.trim().toUpperCase() : '';
+    const coreKey = cleanKey ? normalizeLicenseKey(cleanKey) : '';
+    const record =
+      (cleanKey ? licenseDb.get(cleanKey) : undefined) ||
+      (coreKey ? licenseDb.get(coreKey) : undefined) ||
+      (keyId ? licenseDb.get(String(keyId).trim().toUpperCase()) : undefined);
+    if (!record) {
+      return res.status(404).json({ ok: false, error: 'Key not found' });
+    }
+    record.boundDeviceId = null;
+    record.boundHardwareSig = null;
+    record.targetDeviceId = null;
+    saveLicenses();
+    return res.json({ ok: true, keyId: record.keyId, unbound: true });
+  });
+
+  app.get('/api/sync/list-keys', (req, res) => {
+    if (!isAuthorizedAdminSync(req)) {
+      return res.status(401).json({ ok: false, error: 'Unauthorized sync request' });
+    }
+    const uniqueRecords = Array.from(new Set(licenseDb.values())).map((r) => ({
+      keyId: r.keyId,
+      licenseKey: r.licenseKey,
+      tier: r.tier,
+      duration: r.duration,
+      expiresAt: r.expiresAt,
+      boundDeviceId: r.boundDeviceId,
+      targetDeviceId: r.targetDeviceId,
+      isRevoked: r.isRevoked,
+      lastSeenAt: r.lastSeenAt,
+    }));
+    return res.json({ ok: true, keys: uniqueRecords });
   });
 
   // 1000K+ Server Cluster Telemetry Endpoint (AJAY 1,024,000 Consensus Nodes)
@@ -1033,9 +1382,10 @@ async function startServer() {
   });
 
   // =========================================================================
-  // 🧠 LIVE GEMINI 4 HYDROGEN (FREE) SELF-LEARNING AI LLM ENDPOINTS
+  // 🧠 LIVE GPT-6.1-SOL COMMANDER + GEMINI FALLBACK & A-TO-Z AI BRAIN ENGINE
   // =========================================================================
   const AI_MEMORY_FILE = path.resolve(DATA_DIR, 'ai_memory.json');
+  const AI_BRAIN_FILE = path.resolve(DATA_DIR, 'ai_brain_memory.json');
   const GEMINI_FREE_MODEL = 'gemini-4-hydrogen';
 
   interface ServerModeAiMemory {
@@ -1059,6 +1409,7 @@ async function startServer() {
   }
 
   const aiMemoryByMode = new Map<string, ServerModeAiMemory>();
+  const aiBrainByMode = new Map<string, ModeAiBrainState>();
 
   function getModeAiMemory(mode: string): ServerModeAiMemory {
     const cleanMode = String(mode || '1M').slice(0, 20);
@@ -1077,6 +1428,14 @@ async function startServer() {
     return aiMemoryByMode.get(cleanMode)!;
   }
 
+  function getModeAiBrain(mode: string): ModeAiBrainState {
+    const cleanMode = String(mode || '1M').slice(0, 20);
+    if (!aiBrainByMode.has(cleanMode)) {
+      aiBrainByMode.set(cleanMode, createEmptyAiBrainState(cleanMode));
+    }
+    return aiBrainByMode.get(cleanMode)!;
+  }
+
   function loadAiMemory() {
     ensureDataDir();
     try {
@@ -1086,6 +1445,16 @@ async function startServer() {
           for (const [k, v] of Object.entries(parsed)) {
             if (v && typeof v === 'object') {
               aiMemoryByMode.set(k, v as ServerModeAiMemory);
+            }
+          }
+        }
+      }
+      if (fs.existsSync(AI_BRAIN_FILE)) {
+        const parsedBrain = JSON.parse(fs.readFileSync(AI_BRAIN_FILE, 'utf-8'));
+        if (parsedBrain && typeof parsedBrain === 'object') {
+          for (const [k, v] of Object.entries(parsedBrain)) {
+            if (v && typeof v === 'object') {
+              aiBrainByMode.set(k, v as ModeAiBrainState);
             }
           }
         }
@@ -1103,30 +1472,493 @@ async function startServer() {
         obj[k] = v;
       }
       fs.writeFileSync(AI_MEMORY_FILE, JSON.stringify(obj, null, 2), 'utf-8');
+
+      const brainObj: Record<string, ModeAiBrainState> = {};
+      for (const [k, v] of aiBrainByMode.entries()) {
+        brainObj[k] = v;
+      }
+      fs.writeFileSync(AI_BRAIN_FILE, JSON.stringify(brainObj, null, 2), 'utf-8');
     } catch {
       // Non-fatal persistence error
     }
   }
 
+  function bootstrapAllModeBrains(extraMode?: string, extraDraws?: any[]) {
+    const modes = Array.from(new Set(['1M', '30S', 'TRX_1M', 'K3_1M', ...(extraMode ? [extraMode] : [])]));
+    const seedsDesc = [...getAllSeedDraws()].sort((a, b) => {
+      try {
+        return BigInt(b.period) > BigInt(a.period) ? 1 : -1;
+      } catch {
+        return 0;
+      }
+    });
+
+    for (const m of modes) {
+      const isK3 = m.startsWith('K3');
+      const cacheKey =
+        m === '30S' ? 'WinGo_30S' : m === 'TRX_1M' ? 'TrxWinGo_1M' : m === 'K3_1M' ? 'K3_1M' : 'WinGo_1M';
+      const cached = Array.from((drawHistoryCache[cacheKey] || new Map()).values());
+      let sourceDraws: Array<{ period?: string; issueNumber?: string; number: number | string }> =
+        m === extraMode && Array.isArray(extraDraws) && extraDraws.length > 0
+          ? extraDraws
+          : cached.length > seedsDesc.length
+          ? cached
+          : seedsDesc;
+
+      if (isK3 && sourceDraws === seedsDesc) {
+        sourceDraws = seedsDesc.map((item, idx) => {
+          const d1 = (item.number % 6) + 1;
+          const d2 = (seedsDesc[(idx + 1) % seedsDesc.length].number % 6) + 1;
+          const d3 = (seedsDesc[(idx + 2) % seedsDesc.length].number % 6) + 1;
+          return { period: item.period, number: d1 + d2 + d3 };
+        });
+      }
+
+      const prevBrain = getModeAiBrain(m);
+      if (prevBrain.bootstrapDrawsCount < sourceDraws.length || m === extraMode) {
+        const updated = bootstrapAiBrainFromHistory(prevBrain, sourceDraws, isK3);
+        aiBrainByMode.set(m, updated);
+      }
+    }
+    saveAiMemory();
+  }
+
   loadAiMemory();
+  bootstrapAllModeBrains();
+
+  let xingchiBlockedUntilMs = 0;
+
+  function getActiveGpt61ModelName(): string {
+    return process.env.XINGCHI_MODEL?.trim() || 'gpt-6.1-sol';
+  }
+
+  function getSanitizedXingChiKey(): string {
+    const raw = process.env.XINGCHI_API_KEY || '';
+    return raw.replace(/^Bearer\s+/i, '').replace(/^['"]|['"]$/g, '').trim();
+  }
+
+  function isGpt61Configured(): boolean {
+    return getSanitizedXingChiKey().length > 0;
+  }
+
+  function getActiveNvidiaModelName(): string {
+    return process.env.NVIDIA_MODEL?.trim() || 'meta/llama-3.3-70b-instruct';
+  }
+
+  function getSanitizedNvidiaKey(): string {
+    const raw = process.env.NVIDIA_API_KEY || '';
+    return raw.replace(/^Bearer\s+/i, '').replace(/^['"]|['"]$/g, '').trim();
+  }
+
+  function isNvidiaConfigured(): boolean {
+    return getSanitizedNvidiaKey().length > 0;
+  }
+
+  function isGeminiConfigured(): boolean {
+    return Boolean(process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY.trim().length > 0);
+  }
 
   function buildAiStatusSnapshot(mode: string) {
     const mem = getModeAiMemory(mode);
-    const cycles = mem.l1Wins + mem.l2Wins + mem.l3Wins + mem.lossesOverL3;
-    const u2Wins = mem.l1Wins + mem.l2Wins;
-    const u3Wins = u2Wins + mem.l3Wins;
+    const brain = getModeAiBrain(mode);
+    const totalL1 = Math.max(mem.l1Wins, brain.l1Wins);
+    const totalL2 = Math.max(mem.l2Wins, brain.l2Wins);
+    const totalL3 = Math.max(mem.l3Wins, brain.l3Wins);
+    const totalL4 = brain.l4Wins || 0;
+    const totalL5 = brain.l5Wins || 0;
+    const totalFail = Math.max(mem.lossesOverL3, brain.lossesOverL3);
+    const cycles = totalL1 + totalL2 + totalL3 + totalL4 + totalL5 + totalFail;
+    const u2Wins = totalL1 + totalL2;
+    const u3Wins = u2Wins + totalL3;
+
+    const nvidiaActive = isNvidiaConfigured();
+    const geminiActive = isGeminiConfigured();
+    const gpt61Active = isGpt61Configured();
+    const xingchiBlocked = brain.gpt61LastHttpStatus === 403 || Date.now() < xingchiBlockedUntilMs;
+    const nvidiaModelName = getActiveNvidiaModelName();
+    const geminiModelName = brain.geminiLastModel || GEMINI_FREE_MODEL;
+
+    let activeProvider: 'NVIDIA_NIM' | 'GEMINI' | 'XINGCHI_GPT61_SOL' | 'QUANT' = 'QUANT';
+    let activeModel = '34-algo-quant';
+
+    if (nvidiaActive && (!brain.nvidiaLastError || (brain.nvidiaCallsSucceeded || 0) > 0)) {
+      activeProvider = 'NVIDIA_NIM';
+      activeModel = nvidiaModelName;
+    } else if (geminiActive) {
+      activeProvider = 'GEMINI';
+      activeModel = geminiModelName;
+    } else if (nvidiaActive) {
+      activeProvider = 'NVIDIA_NIM';
+      activeModel = nvidiaModelName;
+    } else if (gpt61Active && !xingchiBlocked) {
+      activeProvider = 'XINGCHI_GPT61_SOL';
+      activeModel = getActiveGpt61ModelName();
+    }
+
+    const totalGeminiCount = Math.max(mem.geminiTotal, brain.geminiTotal);
+    const totalGeminiWins = Math.max(mem.geminiWins, brain.geminiWins);
+    const totalNvidiaCount = brain.nvidiaTotal || 0;
+    const totalNvidiaWins = brain.nvidiaWins || 0;
+
     return {
-      model: GEMINI_FREE_MODEL,
-      geminiConfigured: Boolean(process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY.trim().length > 0),
-      totalTrainedRounds: mem.totalTrainedRounds,
-      l1Wins: mem.l1Wins,
-      l2Wins: mem.l2Wins,
-      l3Wins: mem.l3Wins,
-      lossesOverL3: mem.lossesOverL3,
+      model: activeModel,
+      activeBrainModel: activeModel,
+      activeProvider,
+      nvidiaConfigured: nvidiaActive,
+      nvidiaModel: nvidiaModelName,
+      nvidiaCallsAttempted: brain.nvidiaCallsAttempted || 0,
+      nvidiaCallsSucceeded: brain.nvidiaCallsSucceeded || 0,
+      nvidiaTokensUsed: brain.nvidiaTokensUsed || 0,
+      nvidiaLastLatencyMs: brain.nvidiaLastLatencyMs ?? null,
+      nvidiaLastHttpStatus: brain.nvidiaLastHttpStatus ?? null,
+      nvidiaLastError: brain.nvidiaLastError ?? null,
+      nvidiaLastCallAt: brain.nvidiaLastCallAt ?? null,
+      nvidiaLastSuccessAt: brain.nvidiaLastSuccessAt ?? null,
+      nvidiaAccuracy: totalNvidiaCount > 0 ? Math.round((totalNvidiaWins / totalNvidiaCount) * 100) : 0,
+      geminiConfigured: geminiActive,
+      geminiModel: geminiModelName,
+      geminiCallsAttempted: brain.geminiCallsAttempted || 0,
+      geminiCallsSucceeded: brain.geminiCallsSucceeded || 0,
+      geminiLastLatencyMs: brain.geminiLastLatencyMs ?? null,
+      geminiLastError: brain.geminiLastError ?? null,
+      geminiLastCallAt: brain.geminiLastCallAt ?? null,
+      geminiLastSuccessAt: brain.geminiLastSuccessAt ?? null,
+      geminiAccuracy: totalGeminiCount > 0 ? Math.round((totalGeminiWins / totalGeminiCount) * 100) : 0,
+      gpt61Configured: gpt61Active && !xingchiBlocked,
+      gpt61LegacyKeyPresent: gpt61Active,
+      gpt61CallsAttempted: brain.gpt61CallsAttempted || 0,
+      gpt61CallsSucceeded: brain.gpt61CallsSucceeded || 0,
+      gpt61TokensUsed: brain.gpt61TokensUsed || 0,
+      gpt61LastLatencyMs: brain.gpt61LastLatencyMs ?? null,
+      gpt61LastHttpStatus: brain.gpt61LastHttpStatus ?? null,
+      gpt61LastError: brain.gpt61LastError ?? null,
+      gpt61LastCallAt: brain.gpt61LastCallAt ?? null,
+      gpt61LastSuccessAt: brain.gpt61LastSuccessAt ?? null,
+      gpt61Accuracy: brain.gpt61Total > 0 ? Math.round((brain.gpt61Wins / brain.gpt61Total) * 100) : 0,
+      totalBootstrapDraws: brain.bootstrapDrawsCount,
+      totalTrainedRounds: Math.max(mem.totalTrainedRounds, brain.totalTrades) + brain.bootstrapDrawsCount,
+      totalTradesLearned: brain.totalTrades,
+      wins: brain.wins,
+      losses: brain.losses,
+      jackpots: brain.jackpots,
+      l1Wins: totalL1,
+      l2Wins: totalL2,
+      l3Wins: totalL3,
+      l4Wins: totalL4,
+      l5Wins: totalL5,
+      lossesOverL3: totalFail,
       under2Rate: cycles > 0 ? Math.round((u2Wins / cycles) * 100) : 0,
       under3Rate: cycles > 0 ? Math.round((u3Wins / cycles) * 100) : 0,
-      geminiAccuracy: mem.geminiTotal > 0 ? Math.round((mem.geminiWins / mem.geminiTotal) * 100) : 0,
+      learnedRules: brain.learnedRules.slice(0, 12),
+      byRegime: brain.byRegime,
       recentLessons: mem.recentLessons.slice(0, 10),
+    };
+  }
+
+  function extractXingChiContentText(apiJson: any): string {
+    const choiceContent = apiJson?.choices?.[0]?.message?.content;
+    if (typeof choiceContent === 'string' && choiceContent.trim()) return choiceContent.trim();
+    if (Array.isArray(choiceContent)) {
+      const joined = choiceContent
+        .map((c: any) => (typeof c === 'string' ? c : c?.text || ''))
+        .join('\n')
+        .trim();
+      if (joined) return joined;
+    }
+    if (typeof apiJson?.choices?.[0]?.text === 'string' && apiJson.choices[0].text.trim()) {
+      return apiJson.choices[0].text.trim();
+    }
+    if (typeof apiJson?.output_text === 'string' && apiJson.output_text.trim()) {
+      return apiJson.output_text.trim();
+    }
+    const respOut = apiJson?.output?.[0]?.content?.[0]?.text;
+    if (typeof respOut === 'string' && respOut.trim()) return respOut.trim();
+    return '';
+  }
+
+  function extractXingChiTokens(apiJson: any): number {
+    const u = apiJson?.usage;
+    if (!u || typeof u !== 'object') return 0;
+    if (typeof u.total_tokens === 'number' && u.total_tokens > 0) return u.total_tokens;
+    const p = Number(u.prompt_tokens || u.input_tokens || 0);
+    const c = Number(u.completion_tokens || u.output_tokens || 0);
+    return Math.max(0, p + c);
+  }
+
+  async function callNvidiaNim(params: {
+    systemInstruction: string;
+    prompt: string;
+    maxTokens?: number;
+    timeoutMs?: number;
+  }): Promise<{
+    ok: boolean;
+    contentText?: string;
+    tokensUsed: number;
+    latencyMs: number;
+    httpStatus: number | null;
+    errorMessage?: string;
+  }> {
+    const startMs = Date.now();
+    const nvidiaKey = getSanitizedNvidiaKey();
+    const nvidiaModel = getActiveNvidiaModelName();
+    if (!nvidiaKey) {
+      return {
+        ok: false,
+        tokensUsed: 0,
+        latencyMs: 0,
+        httpStatus: null,
+        errorMessage: 'NVIDIA_API_KEY is not configured in Secrets.',
+      };
+    }
+
+    const endpointUrl = getValidatedNvidiaEndpoint();
+    const maxTokens = params.maxTokens || 900;
+    const timeoutMs = params.timeoutMs || 22000;
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+      Authorization: `Bearer ${nvidiaKey}`,
+    };
+
+    const attempts: Array<Record<string, any>> = [
+      {
+        model: nvidiaModel,
+        temperature: 0.15,
+        top_p: 0.9,
+        max_tokens: maxTokens,
+        response_format: { type: 'json_object' },
+        messages: [
+          { role: 'system', content: params.systemInstruction },
+          { role: 'user', content: params.prompt },
+        ],
+      },
+      {
+        model: nvidiaModel,
+        temperature: 0.15,
+        max_tokens: maxTokens,
+        messages: [
+          { role: 'system', content: params.systemInstruction },
+          { role: 'user', content: params.prompt },
+        ],
+      },
+    ];
+
+    let lastStatus: number | null = null;
+    let lastError = 'Unknown NVIDIA NIM API failure';
+
+    for (let i = 0; i < attempts.length; i++) {
+      try {
+        const upstreamRes = await fetch(endpointUrl, {
+          method: 'POST',
+          signal: AbortSignal.timeout(timeoutMs),
+          headers,
+          body: JSON.stringify(attempts[i]),
+        });
+        lastStatus = upstreamRes.status;
+        const rawBodyText = await upstreamRes.text();
+
+        if (upstreamRes.ok) {
+          const apiJson = JSON.parse(rawBodyText);
+          const contentText = extractXingChiContentText(apiJson);
+          if (contentText) {
+            return {
+              ok: true,
+              contentText,
+              tokensUsed: extractXingChiTokens(apiJson),
+              latencyMs: Date.now() - startMs,
+              httpStatus: upstreamRes.status,
+            };
+          }
+          lastError = `HTTP ${upstreamRes.status} returned empty NVIDIA NIM content`;
+          continue;
+        }
+
+        let errDetail = rawBodyText.slice(0, 180);
+        try {
+          const parsedErr = JSON.parse(rawBodyText);
+          errDetail = String(parsedErr?.error?.message || parsedErr?.detail || parsedErr?.message || errDetail).slice(0, 200);
+        } catch {
+          // keep truncated raw text
+        }
+        lastError = `HTTP ${upstreamRes.status}: ${errDetail}`;
+        console.warn(`[NVIDIA-NIM] Attempt ${i + 1} (${nvidiaModel}) failed: ${lastError}`);
+
+        if (
+          upstreamRes.status === 401 ||
+          upstreamRes.status === 402 ||
+          upstreamRes.status === 403 ||
+          upstreamRes.status === 429
+        ) {
+          break;
+        }
+      } catch (err: any) {
+        lastError = String(err?.message || err).slice(0, 180);
+        console.warn(`[NVIDIA-NIM] Attempt ${i + 1} exception: ${lastError}`);
+      }
+    }
+
+    return {
+      ok: false,
+      tokensUsed: 0,
+      latencyMs: Date.now() - startMs,
+      httpStatus: lastStatus,
+      errorMessage: lastError,
+    };
+  }
+
+  async function callXingChiGpt61(params: {
+    systemInstruction: string;
+    prompt: string;
+    maxTokens?: number;
+    timeoutMs?: number;
+  }): Promise<{
+    ok: boolean;
+    contentText?: string;
+    tokensUsed: number;
+    latencyMs: number;
+    httpStatus: number | null;
+    errorMessage?: string;
+  }> {
+    const startMs = Date.now();
+    const xingchiKey = getSanitizedXingChiKey();
+    const gptModelName = getActiveGpt61ModelName();
+    if (!xingchiKey) {
+      return {
+        ok: false,
+        tokensUsed: 0,
+        latencyMs: 0,
+        httpStatus: null,
+        errorMessage: 'XINGCHI_API_KEY is not configured in Secrets.',
+      };
+    }
+
+    const baseChatUrl = getValidatedXingChiEndpoint();
+    const parsedUrl = new URL(baseChatUrl);
+    const responsesUrl = `${parsedUrl.origin}/v1/responses`;
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+      Authorization: `Bearer ${xingchiKey}`,
+      'x-api-key': xingchiKey,
+      'User-Agent': 'KhelvGamePenel/2.0',
+    };
+
+    const maxTokens = params.maxTokens || 900;
+    const timeoutMs = params.timeoutMs || 22000;
+
+    const attempts: Array<{ url: string; body: Record<string, any> }> = [
+      {
+        url: baseChatUrl,
+        body: {
+          model: gptModelName,
+          temperature: 0.15,
+          max_tokens: maxTokens,
+          response_format: { type: 'json_object' },
+          messages: [
+            { role: 'system', content: params.systemInstruction },
+            { role: 'user', content: params.prompt },
+          ],
+        },
+      },
+      {
+        url: baseChatUrl,
+        body: {
+          model: gptModelName,
+          max_tokens: maxTokens,
+          messages: [
+            { role: 'system', content: params.systemInstruction },
+            { role: 'user', content: params.prompt },
+          ],
+        },
+      },
+      {
+        url: baseChatUrl,
+        body: {
+          model: gptModelName,
+          max_completion_tokens: maxTokens,
+          messages: [
+            { role: 'system', content: params.systemInstruction },
+            { role: 'user', content: params.prompt },
+          ],
+        },
+      },
+      {
+        url: responsesUrl,
+        body: {
+          model: gptModelName,
+          instructions: params.systemInstruction,
+          input: params.prompt,
+        },
+      },
+    ];
+
+    let lastStatus: number | null = null;
+    let lastError = 'Unknown XingChi API failure';
+
+    for (let i = 0; i < attempts.length; i++) {
+      const attempt = attempts[i];
+      try {
+        const upstreamRes = await fetch(attempt.url, {
+          method: 'POST',
+          signal: AbortSignal.timeout(timeoutMs),
+          headers,
+          body: JSON.stringify(attempt.body),
+        });
+        lastStatus = upstreamRes.status;
+        const rawBodyText = await upstreamRes.text();
+
+        if (upstreamRes.ok) {
+          const apiJson = JSON.parse(rawBodyText);
+          const contentText = extractXingChiContentText(apiJson);
+          if (contentText) {
+            return {
+              ok: true,
+              contentText,
+              tokensUsed: extractXingChiTokens(apiJson),
+              latencyMs: Date.now() - startMs,
+              httpStatus: upstreamRes.status,
+            };
+          }
+          lastError = `HTTP ${upstreamRes.status} returned empty model content`;
+          continue;
+        }
+
+        let errDetail = rawBodyText.slice(0, 180);
+        try {
+          const parsedErr = JSON.parse(rawBodyText);
+          errDetail = String(parsedErr?.error?.message || parsedErr?.message || errDetail).slice(0, 220);
+        } catch {
+          // keep truncated raw text
+        }
+        if (upstreamRes.status === 403 && rawBodyText.includes('仅支持编程客户端使用')) {
+          xingchiBlockedUntilMs = Date.now() + 6 * 60 * 60 * 1000;
+          lastError =
+            'HTTP 403: XingChi blocks web servers/SDKs (only permits desktop coding tools). Fallback AI active.';
+        } else {
+          lastError = `HTTP ${upstreamRes.status}: ${errDetail.slice(0, 180)}`;
+        }
+        console.warn(`[GPT-6.1-SOL] Attempt ${i + 1} (${attempt.url}) failed: ${lastError}`);
+
+        if (
+          upstreamRes.status === 401 ||
+          upstreamRes.status === 402 ||
+          upstreamRes.status === 403 ||
+          upstreamRes.status === 429
+        ) {
+          break;
+        }
+      } catch (err: any) {
+        lastError = String(err?.message || err).slice(0, 180);
+        console.warn(`[GPT-6.1-SOL] Attempt ${i + 1} exception: ${lastError}`);
+      }
+    }
+
+    return {
+      ok: false,
+      tokensUsed: 0,
+      latencyMs: Date.now() - startMs,
+      httpStatus: lastStatus,
+      errorMessage: lastError,
     };
   }
 
@@ -1148,6 +1980,149 @@ async function startServer() {
     return res.json(buildAiStatusSnapshot(mode));
   });
 
+  app.post('/api/ai/train', async (req, res) => {
+    try {
+      const gameMode = String(req.body?.gameMode || '1M');
+      const draws = Array.isArray(req.body?.draws) ? req.body.draws : undefined;
+      bootstrapAllModeBrains(gameMode, draws);
+
+      const currentBrain = getModeAiBrain(gameMode);
+      const latestDigit = Array.isArray(draws) && draws.length > 0 ? Number(draws[0]?.number ?? 0) : 0;
+      const brainPrompt = buildAiBrainPromptContext(currentBrain, latestDigit);
+      const trainSystem = `You are the Deep Training AI Commander. Analyze the full empirical N-gram matrix, streak stats, and settled win/loss history, then distill 3 concise, high-impact Under-2/3 prediction rules (Dragon, Zig-Zag, Staircase, Mirror, or 1-Cut Snap). Return strict JSON: {"learnedRules": ["rule1", "rule2", "rule3"]}.`;
+      const trainUser = `DEEP A-TO-Z TRAINING SESSION (${gameMode}):\n${brainPrompt}`;
+
+      let distilledWithLlm = false;
+
+      // 1. Primary if configured: NVIDIA NIM
+      if (isNvidiaConfigured()) {
+        const nvResult = await callNvidiaNim({
+          systemInstruction: trainSystem,
+          prompt: trainUser,
+          maxTokens: 550,
+          timeoutMs: 16000,
+        });
+        let updatedBrain = recordNvidiaAttemptInAiBrain(getModeAiBrain(gameMode), {
+          success: nvResult.ok,
+          tokensUsed: nvResult.tokensUsed,
+          latencyMs: nvResult.latencyMs,
+          httpStatus: nvResult.httpStatus,
+          errorMessage: nvResult.errorMessage,
+        });
+        if (nvResult.ok && nvResult.contentText) {
+          try {
+            const parsed = extractJsonPayload(nvResult.contentText);
+            if (Array.isArray(parsed?.learnedRules)) {
+              updatedBrain = appendLearnedRulesToAiBrain(
+                updatedBrain,
+                parsed.learnedRules.map((r: any) => String(r))
+              );
+              distilledWithLlm = true;
+            }
+          } catch {
+            // preserve telemetry
+          }
+        }
+        aiBrainByMode.set(gameMode, updatedBrain);
+        saveAiMemory();
+      }
+
+      // 2. Active Free & Powerful Commander: Gemini 4 Hydrogen (ThinkingLevel.HIGH -> 3.1-flash-lite)
+      if (!distilledWithLlm) {
+        const ai = getGeminiClient();
+        if (ai) {
+          for (const candidate of GEMINI_FREE_CANDIDATES) {
+            if (Date.now() < (modelCooldownUntil.get(candidate) || 0)) continue;
+            const gStart = Date.now();
+            try {
+              const gConfig: any = {
+                systemInstruction: trainSystem,
+                responseMimeType: 'application/json',
+              };
+              if (candidate === 'gemini-4-hydrogen') {
+                gConfig.thinkingConfig = { thinkingLevel: ThinkingLevel.HIGH };
+              }
+              const resp = await ai.models.generateContent({
+                model: candidate,
+                contents: trainUser,
+                config: gConfig,
+              });
+              const txt = (resp.text ?? '').trim();
+              if (txt) {
+                let updatedBrain = recordGeminiAttemptInAiBrain(getModeAiBrain(gameMode), {
+                  success: true,
+                  modelUsed: candidate,
+                  latencyMs: Date.now() - gStart,
+                });
+                const parsed = extractJsonPayload(txt);
+                if (Array.isArray(parsed?.learnedRules)) {
+                  updatedBrain = appendLearnedRulesToAiBrain(
+                    updatedBrain,
+                    parsed.learnedRules.map((r: any) => String(r))
+                  );
+                  distilledWithLlm = true;
+                }
+                aiBrainByMode.set(gameMode, updatedBrain);
+                saveAiMemory();
+                break;
+              }
+            } catch (gErr: any) {
+              const updatedBrain = recordGeminiAttemptInAiBrain(getModeAiBrain(gameMode), {
+                success: false,
+                modelUsed: candidate,
+                latencyMs: Date.now() - gStart,
+                errorMessage: String(gErr?.message || gErr),
+              });
+              aiBrainByMode.set(gameMode, updatedBrain);
+              saveAiMemory();
+            }
+          }
+        }
+      }
+
+      // 3. Legacy XingChi fallback only if still not distilled & not blocked with HTTP 403
+      const brainAfter = getModeAiBrain(gameMode);
+      const xingchiBlocked = brainAfter.gpt61LastHttpStatus === 403 || Date.now() < xingchiBlockedUntilMs;
+      if (!distilledWithLlm && isGpt61Configured() && !xingchiBlocked) {
+        const trainResult = await callXingChiGpt61({
+          systemInstruction: trainSystem,
+          prompt: trainUser,
+          maxTokens: 500,
+          timeoutMs: 14000,
+        });
+
+        let updatedBrain = recordGpt61AttemptInAiBrain(getModeAiBrain(gameMode), {
+          success: trainResult.ok,
+          tokensUsed: trainResult.tokensUsed,
+          latencyMs: trainResult.latencyMs,
+          httpStatus: trainResult.httpStatus,
+          errorMessage: trainResult.errorMessage,
+        });
+
+        if (trainResult.ok && trainResult.contentText) {
+          try {
+            const parsed = extractJsonPayload(trainResult.contentText);
+            if (Array.isArray(parsed?.learnedRules)) {
+              updatedBrain = appendLearnedRulesToAiBrain(
+                updatedBrain,
+                parsed.learnedRules.map((r: any) => String(r))
+              );
+              distilledWithLlm = true;
+            }
+          } catch {
+            // Keep telemetry
+          }
+        }
+        aiBrainByMode.set(gameMode, updatedBrain);
+        saveAiMemory();
+      }
+
+      return res.json({ success: true, distilledWithLlm, status: buildAiStatusSnapshot(gameMode) });
+    } catch (err: any) {
+      return res.status(500).json({ error: err?.message || 'Failed to train AI Brain' });
+    }
+  });
+
   app.post('/api/ai/learn', (req, res) => {
     try {
       const {
@@ -1156,17 +2131,24 @@ async function startServer() {
         regime,
         level,
         aiPred,
+        predictedPair,
+        predictedDigit,
         geminiPred,
+        modelUsed,
+        confidence,
+        actualNumber,
         actualSize,
         outcome,
         lesson,
+        memoryRuleLearned,
       } = req.body || {};
 
       if (!gameMode || !period || !actualSize) {
         return res.status(400).json({ error: 'Missing required learning feedback fields' });
       }
 
-      const mem = getModeAiMemory(String(gameMode));
+      const modeStr = String(gameMode);
+      const mem = getModeAiMemory(modeStr);
       const lvl = Number(level) || 1;
       const won = outcome === 'WIN' || outcome === 'JACKPOT';
 
@@ -1198,10 +2180,38 @@ async function startServer() {
           timestamp: Date.now(),
         },
         ...mem.recentLessons.filter((item) => item.period !== String(period)),
-      ].slice(0, 20);
+      ].slice(0, 30);
+
+      // Record full A-to-Z trade inside persistent AI Brain
+      const prevBrain = getModeAiBrain(modeStr);
+      const defaultModelFallback = isNvidiaConfigured()
+        ? getActiveNvidiaModelName()
+        : isGeminiConfigured()
+        ? GEMINI_FREE_MODEL
+        : 'quant-ensemble';
+      const updatedBrain = recordTradeInAiBrain(prevBrain, {
+        period: String(period),
+        gameMode: modeStr,
+        level: lvl,
+        regime: String(regime || 'CHOPPY_MIXED'),
+        predictedSize: String(aiPred || actualSize) === 'SMALL' ? 'SMALL' : 'BIG',
+        predictedPair:
+          Array.isArray(predictedPair) && predictedPair.length === 2
+            ? [Number(predictedPair[0]), Number(predictedPair[1])]
+            : undefined,
+        predictedDigit: predictedDigit !== undefined ? Number(predictedDigit) : undefined,
+        actualNumber: Number(actualNumber ?? 0),
+        actualSize: String(actualSize) === 'SMALL' ? 'SMALL' : 'BIG',
+        outcome: outcome === 'JACKPOT' ? 'JACKPOT' : won ? 'WIN' : 'LOSS',
+        modelUsed: String(modelUsed || defaultModelFallback),
+        confidence: Number(confidence || 90),
+        lesson: String(lesson || ''),
+        memoryRuleLearned: typeof memoryRuleLearned === 'string' ? memoryRuleLearned : undefined,
+      });
+      aiBrainByMode.set(modeStr, updatedBrain);
 
       saveAiMemory();
-      return res.json({ success: true, status: buildAiStatusSnapshot(String(gameMode)) });
+      return res.json({ success: true, status: buildAiStatusSnapshot(modeStr) });
     } catch (err: any) {
       return res.status(500).json({ error: err?.message || 'Failed to record AI learning feedback' });
     }
@@ -1225,67 +2235,168 @@ async function startServer() {
     return fallbackSec;
   }
 
+  function extractJsonPayload(rawText: string): any {
+    const trimmed = rawText.trim();
+    try {
+      return JSON.parse(trimmed);
+    } catch {
+      const fenced = trimmed.match(/```(?:json)?\s*([\s\S]*?)```/i);
+      if (fenced && fenced[1]) {
+        return JSON.parse(fenced[1].trim());
+      }
+      const firstBrace = trimmed.indexOf('{');
+      const lastBrace = trimmed.lastIndexOf('}');
+      if (firstBrace !== -1 && lastBrace > firstBrace) {
+        return JSON.parse(trimmed.slice(firstBrace, lastBrace + 1));
+      }
+      throw new Error('Could not parse LLM JSON payload');
+    }
+  }
+
+  function sanitizeAiDecisionOutput(params: {
+    parsed: any;
+    isK3: boolean;
+    streakLength: number;
+    streakSide: 'BIG' | 'SMALL';
+    fallbackPair: [number, number];
+    fallbackDigit: number;
+    defaultRegime: string;
+    defaultReason: string;
+  }): {
+    prediction: 'BIG' | 'SMALL';
+    pair: [number, number];
+    singleDigit: number;
+    confidence: number;
+    detectedPattern: string;
+    analysisReason: string;
+    under2Priority: 'HIGH_SURESHOT' | 'BALANCED' | 'CAUTION_WAIT';
+    selfLearningNote: string;
+    memoryRuleLearned: string;
+  } {
+    const { parsed, isK3, streakLength, streakSide, fallbackPair, fallbackDigit, defaultRegime, defaultReason } = params;
+    let predSize: 'BIG' | 'SMALL' =
+      String(parsed?.prediction || '').toUpperCase().includes('SMALL') ? 'SMALL' : 'BIG';
+
+    // Strict Zero Opposite-Dragon Guarantee: active 3x+ Dragon MUST ride streakSide
+    if (streakLength >= 3) {
+      predSize = streakSide;
+    }
+
+    const validPool = isK3
+      ? predSize === 'BIG'
+        ? [11, 12, 13, 14, 15, 16, 17, 18]
+        : [3, 4, 5, 6, 7, 8, 9, 10]
+      : predSize === 'BIG'
+      ? [5, 6, 7, 8, 9]
+      : [0, 1, 2, 3, 4];
+
+    let rawPair: number[] = Array.isArray(parsed?.pair)
+      ? parsed.pair.map((v: any) => Number(v)).filter((n: number) => validPool.includes(n))
+      : [];
+    rawPair = Array.from(new Set(rawPair));
+
+    if (rawPair.length < 2) {
+      for (const fb of fallbackPair) {
+        if (validPool.includes(fb) && !rawPair.includes(fb)) {
+          rawPair.push(fb);
+        }
+      }
+      for (const p of validPool) {
+        if (rawPair.length >= 2) break;
+        if (!rawPair.includes(p)) rawPair.push(p);
+      }
+    }
+
+    const pair: [number, number] = [
+      Math.min(rawPair[0], rawPair[1]),
+      Math.max(rawPair[0], rawPair[1]),
+    ];
+
+    let digit = Number(parsed?.singleDigit);
+    if (!pair.includes(digit)) {
+      digit = pair.includes(fallbackDigit) ? fallbackDigit : pair[0];
+    }
+
+    const conf = Math.min(99, Math.max(78, Math.round(Number(parsed?.confidence) || 93)));
+    const priorityRaw = String(parsed?.under2Priority || 'HIGH_SURESHOT').toUpperCase();
+    const under2Priority =
+      priorityRaw === 'HIGH_SURESHOT' || priorityRaw === 'CAUTION_WAIT'
+        ? (priorityRaw as 'HIGH_SURESHOT' | 'CAUTION_WAIT')
+        : 'BALANCED';
+
+    return {
+      prediction: predSize,
+      pair,
+      singleDigit: digit,
+      confidence: conf,
+      detectedPattern: String(parsed?.detectedPattern || defaultRegime),
+      analysisReason: String(parsed?.analysisReason || defaultReason),
+      under2Priority,
+      selfLearningNote: String(parsed?.selfLearningNote || 'Synced with A-to-Z Brain Memory'),
+      memoryRuleLearned: String(parsed?.memoryRuleLearned || ''),
+    };
+  }
+
   app.post('/api/ai/predict', async (req, res) => {
     const startMs = Date.now();
     try {
       const body = req.body || {};
       const gameMode = String(body.gameMode || '1M');
       const targetPeriod = String(body.targetPeriod || '');
-      const currentLevel = Math.min(3, Math.max(1, Number(body.currentLevel) || 1));
+      const currentLevel = Math.min(5, Math.max(1, Number(body.currentLevel) || 1));
       const isK3 = Boolean(body.isK3);
       const patternFeatures = body.patternFeatures || {};
+      const recent80Numbers: number[] = Array.isArray(body.recent80Numbers)
+        ? body.recent80Numbers.slice(0, 80)
+        : Array.isArray(patternFeatures.last20Numbers)
+        ? patternFeatures.last20Numbers
+        : [];
+      const recent80Sizes: string[] = Array.isArray(body.recent80Sizes)
+        ? body.recent80Sizes.slice(0, 80)
+        : Array.isArray(patternFeatures.last20Sizes)
+        ? patternFeatures.last20Sizes
+        : [];
       const basePrediction = String(body.basePrediction || 'BIG');
       const selfLearnedPrediction = String(body.selfLearnedPrediction || basePrediction);
-      const selfLearnedDigit = Number(body.selfLearnedDigit ?? (isK3 ? 11 : 6));
+      const selfLearnedPair: [number, number] =
+        Array.isArray(body.selfLearnedPair) && body.selfLearnedPair.length === 2
+          ? [Number(body.selfLearnedPair[0]), Number(body.selfLearnedPair[1])]
+          : selfLearnedPrediction === 'BIG'
+          ? isK3
+            ? [12, 14]
+            : [6, 8]
+          : isK3
+          ? [5, 7]
+          : [1, 3];
+      const selfLearnedDigit = Number(body.selfLearnedDigit ?? selfLearnedPair[0]);
       const selfLearnedReason = String(body.selfLearnedReason || '');
       const userCalcDetail = body.userCalcDetail;
       const backtestSummary = body.backtestSummary;
       const clientLearning = body.selfLearningSummary || {};
 
       if (!targetPeriod) {
-        return res.status(400).json({ error: 'targetPeriod is required', model: GEMINI_FREE_MODEL });
-      }
-
-      const ai = getGeminiClient();
-      if (!ai) {
-        return res.status(200).json({
-          ok: false,
-          fallbackActive: true,
-          error: 'GEMINI_API_KEY is not configured in Settings > Secrets.',
-          code: 'GEMINI_KEY_MISSING',
-          model: GEMINI_FREE_MODEL,
-        });
-      }
-
-      const now = Date.now();
-      const activeCandidates = GEMINI_FREE_CANDIDATES.filter(
-        (m) => now >= (modelCooldownUntil.get(m) || 0)
-      );
-
-      if (activeCandidates.length === 0) {
-        const earliestReset = Math.min(
-          ...GEMINI_FREE_CANDIDATES.map((m) => modelCooldownUntil.get(m) || now + 300000)
-        );
-        const retryAfterSec = Math.max(30, Math.ceil((earliestReset - now) / 1000));
-        return res.status(200).json({
-          ok: false,
-          fallbackActive: true,
-          error: `Free-tier Gemini quota reached; 34-Algo Quant + Self-Learning AI running smoothly (retry in ~${Math.ceil(retryAfterSec / 60)}m).`,
-          code: 'QUOTA_COOLDOWN',
-          retryAfterSec,
-          model: GEMINI_FREE_MODEL,
+        return res.status(400).json({
+          error: 'targetPeriod is required',
+          model: isNvidiaConfigured() ? getActiveNvidiaModelName() : GEMINI_FREE_MODEL,
         });
       }
 
       const serverMem = getModeAiMemory(gameMode);
+      const serverBrain = getModeAiBrain(gameMode);
+      const streakLength = Number(patternFeatures.streakLength) || 1;
+      const streakSide: 'BIG' | 'SMALL' =
+        String(patternFeatures.streakSide || 'BIG').toUpperCase() === 'SMALL' ? 'SMALL' : 'BIG';
+      const lastDrawnNum = Number(recent80Numbers[0] ?? 0);
+      const aToZBrainText = buildAiBrainPromptContext(serverBrain, lastDrawnNum);
+
       const mergedLessons =
         Array.isArray(clientLearning.recentLessons) && clientLearning.recentLessons.length > 0
-          ? clientLearning.recentLessons.slice(0, 8)
-          : serverMem.recentLessons.slice(0, 8);
+          ? clientLearning.recentLessons.slice(0, 10)
+          : serverMem.recentLessons.slice(0, 10);
 
       const topStratsText = Array.isArray(backtestSummary?.topStrategies)
         ? backtestSummary.topStrategies
-            .slice(0, 6)
+            .slice(0, 12)
             .map(
               (s: any, idx: number) =>
                 `${idx + 1}. ${s.name}: L1=${s.level1Accuracy}%, L2Rec=${s.l2RecoveryRate}%, L3Rec=${s.l3RecoveryRate}%, U3=${s.under3FixRate}%, Vote(L1=${s.nextVote}, L2=${s.nextL2Vote}, L3=${s.nextL3Vote})`
@@ -1301,7 +2412,7 @@ async function startServer() {
                   `- Period ${l.period} [${l.regime} L${l.level}]: AI=${l.aiPred} vs Actual=${l.actualSize}(${l.actualNumber ?? '-'}) -> ${l.outcome}. ${l.lesson}`
               )
               .join('\n')
-          : 'No resolved rounds yet in this session — rely on 500-round backtest & empirical regime patterns.';
+          : 'No session losses yet — apply historical bootstrap patterns.';
 
       const digitProbsText = Array.isArray(backtestSummary?.digitProbabilities)
         ? backtestSummary.digitProbabilities
@@ -1310,199 +2421,411 @@ async function startServer() {
             .join(', ')
         : 'N/A';
 
-      const systemInstruction = `You are KHELV GAME PENEL's live Self-Learning WinGo Pattern & Quantitative AI Strategist.
-Your #1 objective is maximizing UNDER-2 LEVEL FIX WINS (winning on Level 1 or Level 2) and preventing Level-3+ bust losses across WinGo 30S, 1M, TRX_1M, and K3_1M.
+      const matrixSummary = body.patternMatrixSummary
+        ? `Matrix 3-10 (${body.patternMatrixSummary.totalCatalogTransitions || 4080} Combos): Dominant L${body.patternMatrixSummary.dominantLength} [${body.patternMatrixSummary.archetypeTag}] -> Call=${body.patternMatrixSummary.recommendedSize}, L2Shift=${body.patternMatrixSummary.recoveryShiftSize}, EstU2=${body.patternMatrixSummary.estimatedU2FixRate}%, EstU3=${body.patternMatrixSummary.estimatedU3FixRate}%`
+        : 'Matrix 3-10 Active';
 
-You are trained on ALL WinGo pattern archetypes, trend logic, size combinations, and calculation algorithms:
-1. DRAGON STREAK (3+ identical BIG or SMALL in a row): Never blindly fight a live 3+ Dragon streak on Level 2/3 unless recent empirical 3-gram & Markov-2 strongly confirm a reversal cut.
-2. ZIGZAG OSCILLATOR (1-1 alternation B-S-B-S): Follow clean alternation until a double-pair breaks it.
-3. DOUBLE-PAIR MIRROR (2-2 symmetry BB-SS-BB or BB-S->B): Detect pair symmetry and 1-cut snap-back.
-4. 3-WAY DIGITAL ROOT & 170K CALCULATIONS: Index (0+2), (7+9), and Target Period Last-3 (1st+3rd) roots combined with 170,000 multi-stride calculations.
-5. QUANTITATIVE BACKTEST ALGORITHMS: VMM-4, Digit-Gap Renewal Hazard, Exponential MWU Hedge, Causal Log-Odds Naive Bayes, 2nd-Order Markov Transition, Empirical Digit-Context Matrix, Autocorrelation Hurst Regime.
-6. ONLINE SELF-LEARNING FEEDBACK: Inspect the Recent Self-Learning Lessons and live BIG vs SMALL side win EMAs. Favor the winning empirical regime and top L2/L3 recovery strategies.
+      const dtrSummary = body.dtrSummary
+        ? `DTR Type=${body.dtrSummary.patternType} | Threshold=${body.dtrSummary.winProbabilityThreshold}% | TrendBias=${body.dtrSummary.trendBias} | Under2Armed=${body.dtrSummary.under2RecoveryArmed}${body.dtrSummary.quantumDriftSummary ? ` | ${body.dtrSummary.quantumDriftSummary}` : ''}`
+        : 'DTR Active';
 
-Game Rules:
-- For WinGo (30S / 1M / TRX_1M): numbers 0,1,2,3,4 = SMALL; numbers 5,6,7,8,9 = BIG.
-- For K3_1M: sums 3..10 = SMALL; sums 11..18 = BIG.
-Keep analysisReason under 180 characters and selfLearningNote under 140 characters.`;
+      const commanderIdentity = isNvidiaConfigured()
+        ? getActiveNvidiaModelName().toUpperCase()
+        : isGeminiConfigured()
+        ? GEMINI_FREE_MODEL.toUpperCase()
+        : getActiveGpt61ModelName().toUpperCase();
 
-      const prompt = `Analyze this live ${gameMode} round and produce the highest-accuracy Under-2 / Under-3 prediction:
+      const systemInstruction = `You are ${commanderIdentity}, the Autonomous Self-Learning Commander AI of KHELV GAME PENEL.
+You directly command the final prediction decision using ALL historical draws (2,697+ bootstrap rounds), ALL 34 backtest algorithms, 4,080 Length 3-10 Matrix combinations, Dragon/Zig-Zag/Staircase/Mirror/1-Cut/Double-Pair detectors, Quantum Drift, 170K calculations, and your complete A-to-Z persistent trade ledger (every past win, loss, and 9X jackpot).
 
-Target Period: ${targetPeriod}
-Current Recovery Level: LEVEL ${currentLevel} (1=Normal, 2=Must-Win Under-2 Target, 3=Hardlock Fix)
-Is K3 Mode: ${isK3}
+NON-NEGOTIABLE COMMAND RULES FOR MAXIMUM UNDER-2 WIN RATE:
+1. STRICT ZERO OPPOSITE-DRAGON RULE: If Current Streak >= 3 (${streakLength}x ${streakSide}), you MUST predict ${streakSide} (ride WITH the active Dragon — NEVER bet opposite).
+2. ALL PATTERN & RECOVERY ROUTING: At Level >= 2, prioritize top empirical L2 recovery winners (CRITICAL_DRAGON_ZIGZAG_SHIELD, CONDITIONAL_L2L3_SWITCHER, DRAGON_MOMENTUM, ALL_PATTERN_ARCHETYPE_ORACLE, TRANSITION_ENTROPY_MIN). Exploit 1-Cut Snap (after 3+ streak breaks by 1 opposite draw, snap back ~54.1%), Mirror-5 (AA-B-AA -> s0 ~59.7%), and Staircase (BBSS/SSBB pairs).
+3. EXACT PAIR & 9X SINGLE DIGIT CONSTRAINT:
+   - WinGo: SMALL=[0,1,2,3,4], BIG=[5,6,7,8,9].
+   - K3: SMALL=[3..10], BIG=[11..18].
+   - Output "pair" as 2 distinct numbers matching your "prediction", and "singleDigit" MUST be one of the 2 numbers inside "pair".
+4. CONTINUOUS SELF-LEARNING: Inspect your A-to-Z Settled Trade Ledger & Learned Rules. Never repeat a mistake pattern you lost on previously, and output a crisp "memoryRuleLearned" insight from this round.
 
-Live Pattern Signature:
-- Regime: ${patternFeatures.regime || 'MIXED'}
-- Current Streak: ${patternFeatures.streakLength || 1}x ${patternFeatures.streakSide || 'BIG'}
-- Last 20 Numbers (newest first): ${JSON.stringify(patternFeatures.last20Numbers || [])}
-- Last 20 Sizes (newest first): ${JSON.stringify(patternFeatures.last20Sizes || [])}
+Return strict JSON ONLY with keys: prediction ("BIG" or "SMALL"), pair ([number, number]), singleDigit (integer inside pair), confidence (78..99), detectedPattern (string), analysisReason (<200 chars), under2Priority ("HIGH_SURESHOT" | "BALANCED" | "CAUTION_WAIT"), selfLearningNote (<150 chars), memoryRuleLearned (<140 chars).`;
+
+      const prompt = `COMMAND BRIEFING FOR TARGET PERIOD: ${targetPeriod} (${gameMode})
+Recovery Level: LEVEL ${currentLevel} | Is K3 Mode: ${isK3} | Recovery Mode: ${Boolean(body.recoveryMode)} | Conservative Mode: ${Boolean(body.conservativeMode)}
+
+LIVE SEQUENCE WAVE (Newest First, up to 80 Rounds):
+- Numbers: ${JSON.stringify(recent80Numbers)}
+- Sizes: ${JSON.stringify(recent80Sizes.map((s) => (s === 'BIG' ? 'B' : 'S')).join(''))}
+- Detected Regime: ${patternFeatures.regime || 'MIXED'} | Trend Pattern: ${body.trendPattern || 'NEUTRAL'}
+- Active Streak: ${streakLength}x ${streakSide} ${streakLength >= 3 ? '[MANDATORY DRAGON RIDE LOCK]' : ''}
 - BIG% Windows: Last12=${patternFeatures.recent12BigPct ?? 50}%, Last35=${patternFeatures.recent35BigPct ?? 50}%, Last50=${patternFeatures.recent50BigPct ?? 50}%
 - 20-Round Flip Rate: ${patternFeatures.flipRate20 ?? 50}% | Chi-Square Z12: ${patternFeatures.chiZ12 ?? 0}
+- ${matrixSummary}
+- ${dtrSummary}
 
-3-Way Digital Root & 170K Calculation Engine:
+3-WAY DIGITAL ROOT & QUANT ENSEMBLE:
 - Calc1 (i0+i2 root): ${userCalcDetail?.calc1?.root ?? '-'} -> ${userCalcDetail?.calc1?.vote ?? '-'}
 - Calc2 (i7+i9 root): ${userCalcDetail?.calc2?.root ?? '-'} -> ${userCalcDetail?.calc2?.vote ?? '-'}
 - Calc3 (PeriodLast3 root): ${userCalcDetail?.calc3?.root ?? '-'} -> ${userCalcDetail?.calc3?.vote ?? '-'}
 - 170K Ensemble: BIG=${userCalcDetail?.total170kCalculations?.bigVotes ?? 0} vs SMALL=${userCalcDetail?.total170kCalculations?.smallVotes ?? 0}
-- Base Consensus Call: ${basePrediction}
-- Deterministic Self-Learned Call: ${selfLearnedPrediction} (Digit ${selfLearnedDigit}) · ${selfLearnedReason}
+- Quant Base Call: ${basePrediction} | Quant Self-Learned Call: ${selfLearnedPrediction} Pair=${JSON.stringify(selfLearnedPair)} 9X=[${selfLearnedDigit}] (${selfLearnedReason})
 
-500-Round Live Backtest Top Strategies (${backtestSummary?.datasetSize ?? 500} rounds):
-- Best Strategy: ${backtestSummary?.bestStrategyName ?? 'N/A'} (L1 ${backtestSummary?.bestLevel1Accuracy ?? 0}%, U3 ${backtestSummary?.bestUnder3FixRate ?? 0}%)
+34-ALGO BACKTEST TELEMETRY (${backtestSummary?.datasetSize ?? 2697} Rounds):
+- Best Strategy: ${backtestSummary?.bestStrategyName ?? 'N/A'} (L1=${backtestSummary?.bestLevel1Accuracy ?? 0}%, U3=${backtestSummary?.bestUnder3FixRate ?? 0}%)
 - Entry Signal: ${backtestSummary?.entrySignal ?? 'STRONG_ENTRY'} (${backtestSummary?.entryReason ?? ''})
 - Top Candidate Digits: ${digitProbsText}
 ${topStratsText}
 
-Live Self-Learning Memory (${clientLearning.totalRoundsLearned ?? serverMem.totalTrainedRounds} learned rounds):
-- Live Side Accuracy EMA: BIG=${Math.round((clientLearning.bigAccEMA ?? 0.5) * 100)}%, SMALL=${Math.round((clientLearning.smallAccEMA ?? 0.5) * 100)}%
-- Live Under-2 Rate: ${clientLearning.under2WinRate ?? 0}% | Under-3 Rate: ${clientLearning.under3WinRate ?? 0}%
-Recent Lessons Learned:
+${aToZBrainText}
+
+Session Recent Lessons:
 ${lessonsText}`;
 
-      const responseSchema = {
-        type: Type.OBJECT,
-        properties: {
-          prediction: {
-            type: Type.STRING,
-            description: 'Must be exactly BIG or SMALL',
-          },
-          singleDigit: {
-            type: Type.INTEGER,
-            description: isK3
-              ? 'Predicted K3 sum between 3 and 18 matching prediction size'
-              : 'Predicted single digit between 0 and 9 matching prediction size',
-          },
-          confidence: {
-            type: Type.INTEGER,
-            description: 'Calibrated confidence percentage between 75 and 99',
-          },
-          detectedPattern: {
-            type: Type.STRING,
-            description: 'Short name of detected pattern & aligned methods',
-          },
-          analysisReason: {
-            type: Type.STRING,
-            description: 'Concise reasoning combining pattern, trend, and top algorithms',
-          },
-          under2Priority: {
-            type: Type.STRING,
-            description: 'HIGH_SURESHOT, BALANCED, or CAUTION_WAIT',
-          },
-          selfLearningNote: {
-            type: Type.STRING,
-            description: 'How recent self-learning lessons influenced this decision',
-          },
-        },
-        required: [
-          'prediction',
-          'singleDigit',
-          'confidence',
-          'detectedPattern',
-          'analysisReason',
-          'under2Priority',
-          'selfLearningNote',
-        ],
-      };
+      // -----------------------------------------------------------------------
+      // COMMANDER 1: NVIDIA NIM (IF NVIDIA_API_KEY IS CONFIGURED IN SECRETS)
+      // -----------------------------------------------------------------------
+      const nvidiaModelName = getActiveNvidiaModelName();
+      let nvidiaLastErr: string | undefined;
+      if (isNvidiaConfigured()) {
+        const nvResult = await callNvidiaNim({
+          systemInstruction,
+          prompt,
+          maxTokens: 900,
+          timeoutMs: 22000,
+        });
 
-      let lastErr: any = null;
-      let usedModel: string = activeCandidates[0];
-      let rawText = '';
-
-      for (const candidateModel of activeCandidates) {
-        try {
-          usedModel = candidateModel;
-          const config: any = {
-            systemInstruction,
-            responseMimeType: 'application/json',
-            responseSchema,
-          };
-          if (candidateModel === 'gemini-4-hydrogen') {
-            config.thinkingConfig = { thinkingLevel: ThinkingLevel.LOW };
+        let parsedNv: any = null;
+        let parseErr: string | undefined;
+        if (nvResult.ok && nvResult.contentText) {
+          try {
+            parsedNv = extractJsonPayload(nvResult.contentText);
+          } catch (e: any) {
+            parseErr = `NVIDIA JSON parse error: ${e?.message || 'invalid JSON'}`;
           }
-          const response = await ai.models.generateContent({
-            model: candidateModel,
-            contents: prompt,
-            config,
-          });
-          rawText = (response.text ?? '').trim();
-          if (rawText) {
-            break;
-          }
-        } catch (err: any) {
-          lastErr = err;
-          const msg = String(err?.message || '');
-          const isQuota = msg.includes('429') || msg.includes('RESOURCE_EXHAUSTED');
-          const isBusy = msg.includes('503') || msg.includes('UNAVAILABLE') || msg.toLowerCase().includes('high demand');
-          if (isQuota) {
-            const retrySec = parseRetryAfterSeconds(msg, 3600);
-            modelCooldownUntil.set(candidateModel, Date.now() + retrySec * 1000);
-            console.warn(`[AI] ${candidateModel} quota limit reached; cooling down ${retrySec}s and trying next free model if available.`);
-            continue;
-          }
-          if (isBusy) {
-            modelCooldownUntil.set(candidateModel, Date.now() + 90 * 1000);
-            console.warn(`[AI] ${candidateModel} busy (503); cooling down 90s.`);
-            continue;
-          }
-          throw err;
         }
+
+        const nvSucceeded = Boolean(nvResult.ok && parsedNv);
+        nvidiaLastErr = nvSucceeded ? undefined : parseErr || nvResult.errorMessage;
+
+        let updatedBrain = recordNvidiaAttemptInAiBrain(getModeAiBrain(gameMode), {
+          success: nvSucceeded,
+          tokensUsed: nvResult.tokensUsed,
+          latencyMs: nvResult.latencyMs,
+          httpStatus: nvResult.httpStatus,
+          errorMessage: nvidiaLastErr || null,
+        });
+
+        if (nvSucceeded) {
+          const sanitized = sanitizeAiDecisionOutput({
+            parsed: parsedNv,
+            isK3,
+            streakLength,
+            streakSide,
+            fallbackPair: selfLearnedPair,
+            fallbackDigit: selfLearnedDigit,
+            defaultRegime: patternFeatures.regime || 'Consensus',
+            defaultReason: selfLearnedReason,
+          });
+          if (sanitized.memoryRuleLearned) {
+            updatedBrain = appendLearnedRulesToAiBrain(updatedBrain, [sanitized.memoryRuleLearned]);
+          }
+          aiBrainByMode.set(gameMode, updatedBrain);
+          saveAiMemory();
+
+          return res.json({
+            ok: true,
+            provider: 'NVIDIA_NIM',
+            model: nvidiaModelName,
+            ...sanitized,
+            tokensUsed: nvResult.tokensUsed,
+            latencyMs: Date.now() - startMs,
+          });
+        }
+
+        aiBrainByMode.set(gameMode, updatedBrain);
+        saveAiMemory();
       }
 
-      if (!rawText) {
+      // -----------------------------------------------------------------------
+      // COMMANDER 2 (FREE & POWERFUL): GEMINI 4 HYDROGEN (ThinkingLevel.HIGH)
+      // -----------------------------------------------------------------------
+      const ai = getGeminiClient();
+      if (ai) {
+        const now = Date.now();
+        const activeCandidates = GEMINI_FREE_CANDIDATES.filter(
+          (m) => now >= (modelCooldownUntil.get(m) || 0)
+        );
+
+        if (activeCandidates.length === 0) {
+          const earliestReset = Math.min(
+            ...GEMINI_FREE_CANDIDATES.map((m) => modelCooldownUntil.get(m) || now + 300000)
+          );
+          const retryAfterSec = Math.max(30, Math.ceil((earliestReset - now) / 1000));
+          return res.status(200).json({
+            ok: false,
+            fallbackActive: true,
+            error: `Free-tier Gemini quota paused; 34-Algo Quant + Self-Learning AI running smoothly (retry in ~${Math.ceil(retryAfterSec / 60)}m).`,
+            code: 'QUOTA_COOLDOWN',
+            retryAfterSec,
+            model: GEMINI_FREE_MODEL,
+          });
+        }
+
+        const responseSchema = {
+          type: Type.OBJECT,
+          properties: {
+            prediction: {
+              type: Type.STRING,
+              description: 'Must be exactly BIG or SMALL',
+            },
+            pair: {
+              type: Type.ARRAY,
+              items: { type: Type.INTEGER },
+              description: 'Two distinct candidate digits matching prediction size',
+            },
+            singleDigit: {
+              type: Type.INTEGER,
+              description: isK3
+                ? 'Predicted K3 sum inside pair matching prediction size'
+                : 'Predicted single digit inside pair matching prediction size',
+            },
+            confidence: {
+              type: Type.INTEGER,
+              description: 'Calibrated confidence percentage between 78 and 99',
+            },
+            detectedPattern: {
+              type: Type.STRING,
+              description: 'Short name of detected pattern & aligned methods',
+            },
+            analysisReason: {
+              type: Type.STRING,
+              description: 'Concise reasoning combining pattern, trend, and top algorithms',
+            },
+            under2Priority: {
+              type: Type.STRING,
+              description: 'HIGH_SURESHOT, BALANCED, or CAUTION_WAIT',
+            },
+            selfLearningNote: {
+              type: Type.STRING,
+              description: 'How recent self-learning lessons influenced this decision',
+            },
+            memoryRuleLearned: {
+              type: Type.STRING,
+              description: 'Concise rule learned for future A-to-Z AI memory',
+            },
+          },
+          required: [
+            'prediction',
+            'pair',
+            'singleDigit',
+            'confidence',
+            'detectedPattern',
+            'analysisReason',
+            'under2Priority',
+            'selfLearningNote',
+          ],
+        };
+
+        let lastErr: any = null;
+        let usedModel: string = activeCandidates[0];
+        let rawText = '';
+
+        for (const candidateModel of activeCandidates) {
+          try {
+            usedModel = candidateModel;
+            const config: any = {
+              systemInstruction,
+              responseMimeType: 'application/json',
+              responseSchema,
+            };
+            if (candidateModel === 'gemini-4-hydrogen') {
+              config.thinkingConfig = { thinkingLevel: ThinkingLevel.HIGH };
+            }
+            const response = await ai.models.generateContent({
+              model: candidateModel,
+              contents: prompt,
+              config,
+            });
+            rawText = (response.text ?? '').trim();
+            if (rawText) {
+              break;
+            }
+          } catch (err: any) {
+            lastErr = err;
+            const msg = String(err?.message || '');
+            const isQuota = msg.includes('429') || msg.includes('RESOURCE_EXHAUSTED');
+            const isBusy =
+              msg.includes('503') || msg.includes('UNAVAILABLE') || msg.toLowerCase().includes('high demand');
+            if (isQuota) {
+              const retrySec = parseRetryAfterSeconds(msg, 3600);
+              modelCooldownUntil.set(candidateModel, Date.now() + retrySec * 1000);
+              console.warn(`[AI] ${candidateModel} quota limit reached; cooling down ${retrySec}s and trying next free model if available.`);
+              continue;
+            }
+            if (isBusy) {
+              modelCooldownUntil.set(candidateModel, Date.now() + 90 * 1000);
+              console.warn(`[AI] ${candidateModel} busy (503); cooling down 90s.`);
+              continue;
+            }
+            // Record Gemini error cleanly and move to fallback check if needed
+            const errBrain = recordGeminiAttemptInAiBrain(getModeAiBrain(gameMode), {
+              success: false,
+              modelUsed: candidateModel,
+              latencyMs: Date.now() - startMs,
+              errorMessage: msg,
+            });
+            aiBrainByMode.set(gameMode, errBrain);
+            saveAiMemory();
+            throw err;
+          }
+        }
+
+        if (rawText) {
+          let parsed: any;
+          try {
+            parsed = extractJsonPayload(rawText);
+          } catch {
+            const parseBrain = recordGeminiAttemptInAiBrain(getModeAiBrain(gameMode), {
+              success: false,
+              modelUsed: usedModel,
+              latencyMs: Date.now() - startMs,
+              errorMessage: 'Gemini response could not be parsed as JSON.',
+            });
+            aiBrainByMode.set(gameMode, parseBrain);
+            saveAiMemory();
+            return res.status(502).json({
+              error: 'Gemini response could not be parsed as JSON.',
+              code: 'INVALID_JSON',
+              model: usedModel,
+            });
+          }
+
+          const sanitized = sanitizeAiDecisionOutput({
+            parsed,
+            isK3,
+            streakLength,
+            streakSide,
+            fallbackPair: selfLearnedPair,
+            fallbackDigit: selfLearnedDigit,
+            defaultRegime: patternFeatures.regime || 'Consensus',
+            defaultReason: selfLearnedReason,
+          });
+
+          let updatedBrain = recordGeminiAttemptInAiBrain(getModeAiBrain(gameMode), {
+            success: true,
+            modelUsed: usedModel,
+            latencyMs: Date.now() - startMs,
+          });
+          if (sanitized.memoryRuleLearned) {
+            updatedBrain = appendLearnedRulesToAiBrain(updatedBrain, [sanitized.memoryRuleLearned]);
+          }
+          aiBrainByMode.set(gameMode, updatedBrain);
+          saveAiMemory();
+
+          return res.json({
+            ok: true,
+            provider: 'GEMINI',
+            model: usedModel,
+            ...sanitized,
+            latencyMs: Date.now() - startMs,
+          });
+        }
+
         if (lastErr) {
+          const msg = String(lastErr?.message || 'Gemini failed');
+          const updatedBrain = recordGeminiAttemptInAiBrain(getModeAiBrain(gameMode), {
+            success: false,
+            modelUsed: usedModel,
+            latencyMs: Date.now() - startMs,
+            errorMessage: msg,
+          });
+          aiBrainByMode.set(gameMode, updatedBrain);
+          saveAiMemory();
           throw lastErr;
         }
-        return res.status(502).json({
-          error: 'Gemini returned an empty prediction response.',
-          code: 'EMPTY_RESPONSE',
-          model: usedModel,
+      }
+
+      // -----------------------------------------------------------------------
+      // COMMANDER 3 (LEGACY): XINGCHI GPT-6.1-SOL (ONLY IF NOT 403-BLOCKED)
+      // -----------------------------------------------------------------------
+      const gptModelName = getActiveGpt61ModelName();
+      const currentBrainCheck = getModeAiBrain(gameMode);
+      const isXingchiBlocked =
+        currentBrainCheck.gpt61LastHttpStatus === 403 || Date.now() < xingchiBlockedUntilMs;
+      let xingchiLastErr: string | undefined;
+
+      if (isGpt61Configured() && !isXingchiBlocked) {
+        const xcResult = await callXingChiGpt61({
+          systemInstruction,
+          prompt,
+          maxTokens: 900,
+          timeoutMs: 22000,
         });
-      }
 
-      let parsed: any;
-      try {
-        parsed = JSON.parse(rawText);
-      } catch {
-        return res.status(502).json({
-          error: 'Gemini response could not be parsed as JSON.',
-          code: 'INVALID_JSON',
-          model: usedModel,
+        let parsedXc: any = null;
+        let parseErr: string | undefined;
+        if (xcResult.ok && xcResult.contentText) {
+          try {
+            parsedXc = extractJsonPayload(xcResult.contentText);
+          } catch (e: any) {
+            parseErr = `XingChi JSON parse error: ${e?.message || 'invalid JSON'}`;
+          }
+        }
+
+        const xcSucceeded = Boolean(xcResult.ok && parsedXc);
+        xingchiLastErr = xcSucceeded ? undefined : parseErr || xcResult.errorMessage;
+
+        let updatedBrain = recordGpt61AttemptInAiBrain(getModeAiBrain(gameMode), {
+          success: xcSucceeded,
+          tokensUsed: xcResult.tokensUsed,
+          latencyMs: xcResult.latencyMs,
+          httpStatus: xcResult.httpStatus,
+          errorMessage: xingchiLastErr || null,
         });
+
+        if (xcSucceeded) {
+          const sanitized = sanitizeAiDecisionOutput({
+            parsed: parsedXc,
+            isK3,
+            streakLength,
+            streakSide,
+            fallbackPair: selfLearnedPair,
+            fallbackDigit: selfLearnedDigit,
+            defaultRegime: patternFeatures.regime || 'Consensus',
+            defaultReason: selfLearnedReason,
+          });
+          if (sanitized.memoryRuleLearned) {
+            updatedBrain = appendLearnedRulesToAiBrain(updatedBrain, [sanitized.memoryRuleLearned]);
+          }
+          aiBrainByMode.set(gameMode, updatedBrain);
+          saveAiMemory();
+
+          return res.json({
+            ok: true,
+            provider: 'XINGCHI_GPT61_SOL',
+            model: gptModelName,
+            ...sanitized,
+            tokensUsed: xcResult.tokensUsed,
+            latencyMs: Date.now() - startMs,
+          });
+        }
+
+        aiBrainByMode.set(gameMode, updatedBrain);
+        saveAiMemory();
       }
 
-      const predSize: 'BIG' | 'SMALL' =
-        String(parsed.prediction || '').toUpperCase().includes('SMALL') ? 'SMALL' : 'BIG';
-
-      let digit = Number(parsed.singleDigit);
-      if (isK3) {
-        if (predSize === 'BIG' && (Number.isNaN(digit) || digit < 11 || digit > 18)) digit = 11;
-        if (predSize === 'SMALL' && (Number.isNaN(digit) || digit < 3 || digit > 10)) digit = 9;
-      } else {
-        if (predSize === 'BIG' && (Number.isNaN(digit) || digit < 5 || digit > 9)) digit = 7;
-        if (predSize === 'SMALL' && (Number.isNaN(digit) || digit < 0 || digit > 4)) digit = 2;
-      }
-
-      const conf = Math.min(99, Math.max(75, Math.round(Number(parsed.confidence) || 92)));
-      const priorityRaw = String(parsed.under2Priority || 'BALANCED').toUpperCase();
-      const under2Priority =
-        priorityRaw === 'HIGH_SURESHOT' || priorityRaw === 'CAUTION_WAIT'
-          ? priorityRaw
-          : 'BALANCED';
-
-      return res.json({
-        model: usedModel,
-        prediction: predSize,
-        singleDigit: digit,
-        confidence: conf,
-        detectedPattern: String(parsed.detectedPattern || patternFeatures.regime || 'Consensus'),
-        analysisReason: String(parsed.analysisReason || selfLearnedReason),
-        under2Priority,
-        selfLearningNote: String(parsed.selfLearningNote || 'Calibrated with live round history'),
-        latencyMs: Date.now() - startMs,
+      return res.status(200).json({
+        ok: false,
+        fallbackActive: true,
+        error: nvidiaLastErr
+          ? `NVIDIA NIM (${nvidiaModelName}): ${nvidiaLastErr}; 34-Algo Quant guarding round.`
+          : xingchiLastErr
+          ? `${gptModelName} failed (${xingchiLastErr}); 34-Algo Quant guarding round.`
+          : 'Add GEMINI_API_KEY or NVIDIA_API_KEY in Settings > Secrets.',
+        code: nvidiaLastErr ? 'NVIDIA_UPSTREAM_ERROR' : 'AI_KEYS_MISSING',
+        model: isNvidiaConfigured() ? nvidiaModelName : GEMINI_FREE_MODEL,
       });
     } catch (err: any) {
-      const rawMsg = String(err?.message || 'Gemini AI prediction failed');
+      const rawMsg = String(err?.message || 'AI prediction failed');
       const isQuota = rawMsg.includes('429') || rawMsg.includes('RESOURCE_EXHAUSTED');
       const isBusy = rawMsg.includes('503') || rawMsg.includes('UNAVAILABLE') || rawMsg.toLowerCase().includes('high demand');
       const isAuth = rawMsg.includes('403') || rawMsg.includes('PERMISSION_DENIED') || rawMsg.includes('API_KEY_INVALID');
@@ -1515,7 +2838,7 @@ ${lessonsText}`;
       const cleanError = isQuota
         ? 'Free-tier daily AI limit reached; 34-Algo Quant + Self-Learning AI active until quota resets.'
         : isBusy
-        ? 'Gemini AI is temporarily busy (high demand); retrying automatically.'
+        ? 'AI endpoint is temporarily busy (high demand); retrying automatically.'
         : rawMsg;
       if (status >= 500 && !isBusy) {
         console.error('POST /api/ai/predict error:', rawMsg);

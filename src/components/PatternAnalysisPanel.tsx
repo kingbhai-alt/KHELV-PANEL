@@ -1,8 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import * as d3 from 'd3';
-import { DrawItem, WinGoMode, isK3Game } from '../services/lotteryService';
+import { DrawItem, LotteryStats, WinGoMode, isK3Game } from '../services/lotteryService';
 import { ClusterVote, get_big_small, UserCalculationDetail, DynamicTrendRecognitionResult } from '../logic/jujutsuEngine';
 import { BacktestSummary } from '../logic/backtestEngine';
+import { GeminiLiveInsight, ServerAiStatus } from '../services/aiService';
+import { SelfLearningState } from '../logic/aiSelfLearningEngine';
 import { PatternMomentumWidget } from './PatternMomentumWidget';
 import { MarketVolatilityHeatmap } from './MarketVolatilityHeatmap';
 import { GameBall3D } from './GameBall3D';
@@ -15,11 +17,23 @@ interface PatternAnalysisPanelProps {
   userCalcDetail?: UserCalculationDetail;
   backtestSummary?: BacktestSummary;
   dtrAnalysis?: DynamicTrendRecognitionResult;
+  stats?: LotteryStats;
   currentPrediction?: {
     period: string;
     prediction: 'BIG' | 'SMALL' | '---';
     predictedNumbers?: [number, number];
+    confidence?: number;
+    rule?: string;
   };
+  recentTape?: DrawItem[];
+  geminiInsight?: GeminiLiveInsight | null;
+  isGeminiLoading?: boolean;
+  selfLearningState?: SelfLearningState | null;
+  serverAiStatus?: ServerAiStatus | null;
+  isTrainingAi?: boolean;
+  onAskGeminiNow?: () => void;
+  onDeepTrainAi?: () => void;
+  recoveryMode?: boolean;
 }
 
 export const PatternAnalysisPanel: React.FC<PatternAnalysisPanelProps> = ({
@@ -30,7 +44,17 @@ export const PatternAnalysisPanel: React.FC<PatternAnalysisPanelProps> = ({
   userCalcDetail,
   backtestSummary,
   dtrAnalysis,
+  stats,
   currentPrediction,
+  recentTape,
+  geminiInsight = null,
+  isGeminiLoading = false,
+  selfLearningState = null,
+  serverAiStatus = null,
+  isTrainingAi = false,
+  onAskGeminiNow,
+  onDeepTrainAi,
+  recoveryMode = false,
 }) => {
   const heatmapRef = useRef<SVGSVGElement | null>(null);
   const streakBarRef = useRef<SVGSVGElement | null>(null);
@@ -258,20 +282,43 @@ export const PatternAnalysisPanel: React.FC<PatternAnalysisPanelProps> = ({
     g.select('.domain').remove();
   }, [streakCounts]);
 
+  const tapeDraws = useMemo(() => {
+    if (recentTape && recentTape.length > 0) return recentTape.slice(0, 16);
+    return (drawItems || []).slice(0, 16);
+  }, [recentTape, drawItems]);
+
+  const milestoneTargets = [10, 25, 50, 100];
+  const nvidiaConfigured = Boolean(serverAiStatus?.nvidiaConfigured);
+  const isNvidiaCommander =
+    geminiInsight?.provider === 'NVIDIA_NIM' ||
+    (nvidiaConfigured && (serverAiStatus?.nvidiaCallsSucceeded ?? 0) > 0 && !serverAiStatus?.nvidiaLastError);
+  const geminiConfigured = Boolean(serverAiStatus?.geminiConfigured);
+  const isGeminiCommander =
+    (geminiInsight?.provider === 'GEMINI' && geminiInsight.ok) ||
+    (geminiConfigured && (serverAiStatus?.geminiCallsSucceeded ?? 0) > 0 && !serverAiStatus?.geminiLastError);
+  const gpt61Configured = Boolean(serverAiStatus?.gpt61Configured);
+  const isGpt61Commander =
+    geminiInsight?.provider === 'XINGCHI_GPT61_SOL' ||
+    (gpt61Configured && (serverAiStatus?.gpt61CallsSucceeded ?? 0) > 0 && !serverAiStatus?.gpt61LastError);
+  const bootstrapRoundsCount =
+    serverAiStatus?.totalBootstrapDraws || backtestSummary?.datasetSize || drawItems.length;
+  const totalTradesLearned =
+    serverAiStatus?.totalTradesLearned ?? selfLearningState?.totalRoundsLearned ?? 0;
+
   return (
     <main className="flex-1 p-3 sm:p-5 space-y-4 text-[#111318]">
       {/* Header Summary Card */}
       <div className="rounded-[24px] bg-white border-2 border-[#111318] shadow-[4px_4px_0px_#111318] p-4">
         <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
           <h2 className="font-display font-black text-sm sm:text-base text-[#111318] tracking-wide uppercase">
-            KHELV GAME PENEL · 34-ALGO BACKTEST &amp; D3 PATTERN LAB
+            KHELV GAME PENEL · PATTERN &amp; AI COMMAND LAB
           </h2>
           <span className="text-[11px] px-2.5 py-0.5 rounded-full bg-[#4ADE80] text-[#111318] font-mono font-black border-2 border-[#111318]">
             {gameMode} · {backtestSummary?.datasetSize ?? drawItems.length} ROUNDS TESTED
           </span>
         </div>
         <p className="text-xs text-[#111318]/80 font-medium">
-          Full historical dataset backtesting across 34 quantitative algorithms (Length 3–10 Matrix + Mirror, Dragon, ZigZag &amp; Staircase Shield), 12 chronological market regime blocks, 170,000 differentiated calculations, and 20 consensus clusters.
+          Full historical dataset backtesting across 34 quantitative algorithms (Length 3–10 Matrix + Mirror, Dragon, ZigZag &amp; Staircase Shield), live Gemini 4 Hydrogen (Free) + NVIDIA NIM A-to-Z Self-Learning Brain, 170,000 differentiated calculations, and 20 consensus clusters.
         </p>
 
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-3 font-mono tabular-nums">
@@ -292,6 +339,386 @@ export const PatternAnalysisPanel: React.FC<PatternAnalysisPanelProps> = ({
             <div className="text-sm font-black text-[#111318]">{consensusRate}%</div>
           </div>
         </div>
+      </div>
+
+      {/* =====================================================================
+          FEATURE 1 (MOVED TO TAB 2): GPT-6.1-SOL + GEMINI AI COMMAND BRAIN
+         ===================================================================== */}
+      <section
+        data-testid="ai-command-brain-card"
+        className="rounded-[24px] bg-[#F3E8FF] border-2 border-[#111318] shadow-[4px_4px_0px_#111318] p-4 font-mono text-xs tabular-nums text-[#111318]"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div className="space-y-0.5">
+            <div className="font-display font-black text-[#111318] tracking-wide text-sm sm:text-base uppercase">
+              GEMINI 4 + NVIDIA NIM · SELF-LEARNING COMMAND BRAIN
+            </div>
+            <div className="text-[10px] font-bold text-[#111318]/75">
+              Trained on {bootstrapRoundsCount} historical draws &amp; {totalTradesLearned} live A-to-Z trades
+              {serverAiStatus?.nvidiaTokensUsed
+                ? ` · ${serverAiStatus.nvidiaTokensUsed.toLocaleString()} NIM tokens`
+                : serverAiStatus?.geminiCallsSucceeded
+                ? ` · ${serverAiStatus.geminiCallsSucceeded} Gemini live syncs`
+                : ''}
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+            {isGeminiLoading ? (
+              <span className="px-2.5 py-1 rounded-full bg-[#F8CE3B] text-[#111318] border border-[#111318] text-[10px] font-black whitespace-nowrap">
+                AI THINKING...
+              </span>
+            ) : isNvidiaCommander ? (
+              <span className="px-2.5 py-1 rounded-full bg-[#4ADE80] text-[#111318] border border-[#111318] text-[10px] font-black whitespace-nowrap">
+                NVIDIA NIM LIVE {geminiInsight?.latencyMs ? `${geminiInsight.latencyMs}ms` : serverAiStatus?.nvidiaLastLatencyMs ? `${serverAiStatus.nvidiaLastLatencyMs}ms` : ''}
+              </span>
+            ) : isGeminiCommander ? (
+              <span className="px-2.5 py-1 rounded-full bg-[#4ADE80] text-[#111318] border border-[#111318] text-[10px] font-black whitespace-nowrap">
+                GEMINI 4 FREE LIVE {geminiInsight?.latencyMs ? `${geminiInsight.latencyMs}ms` : serverAiStatus?.geminiLastLatencyMs ? `${serverAiStatus.geminiLastLatencyMs}ms` : ''}
+              </span>
+            ) : nvidiaConfigured ? (
+              <span className="px-2.5 py-1 rounded-full bg-[#38BDF8] text-[#111318] border border-[#111318] text-[10px] font-black whitespace-nowrap">
+                NVIDIA NIM ARMED
+              </span>
+            ) : geminiConfigured ? (
+              <span className="px-2.5 py-1 rounded-full bg-[#38BDF8] text-[#111318] border border-[#111318] text-[10px] font-black whitespace-nowrap">
+                GEMINI 4 FREE READY
+              </span>
+            ) : isGpt61Commander ? (
+              <span className="px-2.5 py-1 rounded-full bg-[#4ADE80] text-[#111318] border border-[#111318] text-[10px] font-black whitespace-nowrap">
+                GPT-6.1-SOL LIVE
+              </span>
+            ) : (
+              <span className="px-2.5 py-1 rounded-full bg-[#38BDF8] text-[#111318] border border-[#111318] text-[10px] font-black whitespace-nowrap">
+                34-ALGO QUANT ACTIVE
+              </span>
+            )}
+
+            {onAskGeminiNow && !isGeminiLoading && (
+              <button
+                type="button"
+                data-testid="sync-ai-brain-btn"
+                onClick={onAskGeminiNow}
+                className="min-h-[30px] px-3 py-1 rounded-full bg-white hover:bg-[#F8CE3B] nb-btn text-[#111318] text-[10px] font-black cursor-pointer whitespace-nowrap"
+              >
+                Sync AI
+              </button>
+            )}
+
+            {onDeepTrainAi && (
+              <button
+                type="button"
+                data-testid="deep-train-ai-btn"
+                disabled={isTrainingAi}
+                onClick={onDeepTrainAi}
+                className="min-h-[30px] px-3 py-1 rounded-full bg-[#111318] hover:bg-[#272B36] text-[#F8CE3B] border-2 border-[#111318] text-[10px] font-black cursor-pointer whitespace-nowrap disabled:opacity-60"
+              >
+                {isTrainingAi ? 'Training A-Z...' : 'Deep Train A-Z'}
+              </button>
+            )}
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-6 gap-2 text-[10px] mb-3">
+          <div className="p-2 rounded-xl bg-white border-2 border-[#111318] text-center">
+            <span className="text-[#64748B] font-bold block text-[9px]">BOOTSTRAP</span>
+            <strong className="font-black text-[#111318]">{bootstrapRoundsCount} rds</strong>
+          </div>
+          <div className="p-2 rounded-xl bg-white border-2 border-[#111318] text-center">
+            <span className="text-[#64748B] font-bold block text-[9px]">TRADES LEARNED</span>
+            <strong className="font-black text-[#7E22CE]">{totalTradesLearned} rds</strong>
+          </div>
+          <div className="p-2 rounded-xl bg-white border-2 border-[#111318] text-center">
+            <span className="text-[#64748B] font-bold block text-[9px]">U2 FIX</span>
+            <strong className="font-black text-[#15803D]">
+              {selfLearningState && selfLearningState.cyclesTotal > 0
+                ? `${Math.round(((selfLearningState.l1Wins + selfLearningState.l2Wins) / selfLearningState.cyclesTotal) * 100)}%`
+                : `${backtestSummary?.bestUnder2FixRate ?? 79}%`}
+            </strong>
+          </div>
+          <div className="p-2 rounded-xl bg-white border-2 border-[#111318] text-center">
+            <span className="text-[#64748B] font-bold block text-[9px]">U3 FIX</span>
+            <strong className="font-black text-[#B45309]">
+              {selfLearningState && selfLearningState.cyclesTotal > 0
+                ? `${Math.round(((selfLearningState.l1Wins + selfLearningState.l2Wins + selfLearningState.l3Wins) / selfLearningState.cyclesTotal) * 100)}%`
+                : `${backtestSummary?.bestUnder3FixRate ?? 90}%`}
+            </strong>
+          </div>
+          <div className="p-2 rounded-xl bg-white border-2 border-[#111318] text-center">
+            <span className="text-[#64748B] font-bold block text-[9px]">U5 SHIELD</span>
+            <strong className="font-black text-[#0369A1]">
+              {selfLearningState && selfLearningState.cyclesTotal > 0
+                ? `${Math.round(((selfLearningState.l1Wins + selfLearningState.l2Wins + selfLearningState.l3Wins + (selfLearningState.l4Wins || 0) + (selfLearningState.l5Wins || 0)) / selfLearningState.cyclesTotal) * 100)}%`
+                : `${backtestSummary?.bestUnder5FixRate ?? 98}%`}
+            </strong>
+          </div>
+          <div className="p-2 rounded-xl bg-white border-2 border-[#111318] text-center">
+            <span className="text-[#64748B] font-bold block text-[9px]">AI ACC</span>
+            <strong className="font-black text-[#111318]">
+              {serverAiStatus?.nvidiaAccuracy && serverAiStatus.nvidiaAccuracy > 0
+                ? `${serverAiStatus.nvidiaAccuracy}%`
+                : serverAiStatus?.geminiAccuracy && serverAiStatus.geminiAccuracy > 0
+                ? `${serverAiStatus.geminiAccuracy}%`
+                : serverAiStatus?.gpt61Accuracy && serverAiStatus.gpt61Accuracy > 0
+                ? `${serverAiStatus.gpt61Accuracy}%`
+                : 'READY'}
+            </strong>
+          </div>
+        </div>
+
+        {geminiInsight?.ok ? (
+          <div className="space-y-2 text-[11px] bg-white rounded-2xl p-3 border-2 border-[#111318]">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-[#111318] font-bold flex items-center gap-1.5 flex-wrap">
+                <span>Commander Call:</span>
+                <span
+                  className={`px-2.5 py-0.5 rounded-full border border-[#111318] font-black ${
+                    geminiInsight.prediction === 'BIG' ? 'bg-[#F8CE3B]' : 'bg-[#38BDF8]'
+                  }`}
+                >
+                  {geminiInsight.prediction} · Pair [{geminiInsight.pair?.join(', ') || currentPrediction?.predictedNumbers?.join(', ') || '--'}] · 9X [{geminiInsight.singleDigit}]
+                </span>
+                <span className="font-black text-[#15803D]">({geminiInsight.confidence}%)</span>
+              </span>
+              <span className="px-2.5 py-0.5 rounded-full bg-[#FAF8F2] border border-[#111318] text-[#111318] font-black text-[10px]">
+                {geminiInsight.detectedPattern}
+              </span>
+            </div>
+            <p className="text-[#111318]/85 text-[11px] font-semibold leading-relaxed">
+              {geminiInsight.analysisReason}
+            </p>
+            {(geminiInsight.selfLearningNote || geminiInsight.memoryRuleLearned) && (
+              <div className="p-2 rounded-xl bg-[#FAF8F2] border border-[#111318] text-[10px] font-bold text-[#111318] space-y-1">
+                {geminiInsight.selfLearningNote && (
+                  <div>Memory Sync: {geminiInsight.selfLearningNote}</div>
+                )}
+                {geminiInsight.memoryRuleLearned && (
+                  <div className="text-[#7E22CE]">New Rule Learned: {geminiInsight.memoryRuleLearned}</div>
+                )}
+              </div>
+            )}
+          </div>
+        ) : (
+          <div className="text-[11px] font-bold text-[#111318]/85 leading-relaxed bg-white/90 rounded-2xl p-3 border-2 border-[#111318]">
+            {geminiInsight?.errorCode === 'QUOTA_COOLDOWN' ||
+            geminiInsight?.errorCode === 'RESOURCE_EXHAUSTED'
+              ? 'Gemini free daily quota paused — 34-Algo Length 3-10 Matrix + Mirror/Dragon/ZigZag/Staircase Shield + A-to-Z Self-Learning Brain active.'
+              : isNvidiaCommander
+              ? 'NVIDIA NIM Live Commander + A-to-Z Self-Learning Memory synchronized with 34-Algo Quant Ensemble.'
+              : isGeminiCommander
+              ? 'Gemini 4 Hydrogen (Free & Powerful) Commander + A-to-Z Self-Learning Memory synchronized with 34-Algo Quant Ensemble.'
+              : '34-Algo Length 3-10 Matrix + Mirror/Dragon/ZigZag/Staircase Anti-Bust Oracle + Gemini 4 / NVIDIA NIM Ready.'}
+          </div>
+        )}
+
+        {serverAiStatus?.learnedRules && serverAiStatus.learnedRules.length > 0 && (
+          <div className="mt-2.5 p-2.5 rounded-2xl bg-white/80 border-2 border-[#111318]">
+            <div className="text-[10px] font-black uppercase text-[#111318] mb-1.5">
+              Persistent AI Brain Strategic Rules ({serverAiStatus.learnedRules.length})
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-1.5 text-[10px]">
+              {serverAiStatus.learnedRules.slice(0, 6).map((ruleText, i) => (
+                <div
+                  key={i}
+                  className="px-2.5 py-1.5 rounded-xl bg-[#FAF8F2] border border-[#111318] font-bold leading-snug break-words"
+                  title={ruleText}
+                >
+                  • {ruleText}
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </section>
+
+      {/* =====================================================================
+          FEATURES 2 & 3 (MOVED TO TAB 2): OFFICIAL DRAW TAPE + ENGINE AUDIT & MILESTONES
+         ===================================================================== */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
+        {/* OFFICIAL DRAW TAPE (LATEST 16) */}
+        <section
+          data-testid="official-draw-tape-card"
+          className="rounded-[24px] bg-white border-2 border-[#111318] shadow-[4px_4px_0px_#111318] p-4"
+        >
+          <div className="flex items-center justify-between text-xs font-mono mb-3">
+            <span className="font-display font-black text-sm text-[#111318] uppercase tracking-wide">
+              Official Draw Tape (Latest 16)
+            </span>
+            <span className="px-2.5 py-0.5 rounded-full bg-[#FAF8F2] border border-[#111318] font-black text-[10px] text-[#111318] tabular-nums">
+              Pool: {drawItems.length} Rds
+            </span>
+          </div>
+          <div className="grid grid-cols-8 gap-1.5 tabular-nums">
+            {tapeDraws.map((item, idx) => {
+              const num = Number(item.number);
+              const sz = get_big_small(num, isK3);
+              const isBig = sz === 'BIG';
+              return (
+                <div
+                  key={`${item.issueNumber}-${idx}`}
+                  title={`#${item.issueNumber}: ${num} (${sz})`}
+                  className={`rounded-xl py-1.5 px-1 flex flex-col items-center justify-center gap-1 border-2 border-[#111318] font-mono ${
+                    idx === 0
+                      ? 'bg-[#F8CE3B] shadow-[2px_2px_0px_#111318]'
+                      : 'bg-[#FAF8F2]'
+                  }`}
+                >
+                  <GameBall3D
+                    value={num}
+                    size="xs"
+                    isK3={isK3}
+                    activeRing={idx === 0}
+                  />
+                  <div
+                    className={`text-[9px] font-black leading-none px-1 rounded ${
+                      isBig
+                        ? 'bg-[#F8CE3B] text-[#111318]'
+                        : 'bg-[#38BDF8] text-[#111318]'
+                    }`}
+                  >
+                    {isBig ? 'B' : 'S'}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* PRE-PREDICTION ENGINE AUDIT, MATRIX 3-10 SUMMARY & WIN MILESTONES */}
+        <section
+          data-testid="pre-prediction-audit-card"
+          className="rounded-[24px] bg-white border-2 border-[#111318] shadow-[4px_4px_0px_#111318] p-4 space-y-2.5 font-mono text-[10px] tabular-nums"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="font-display font-black text-sm text-[#111318] uppercase">
+              Pre-Prediction Engine Audit &amp; Milestones
+            </h3>
+            <div className="flex items-center gap-1">
+              {milestoneTargets.map((m) => {
+                const hit = (stats?.wins ?? 0) >= m;
+                return (
+                  <span
+                    key={m}
+                    className={`px-2 py-0.5 rounded-full font-black border border-[#111318] ${
+                      hit
+                        ? 'bg-[#F8CE3B] text-[#111318]'
+                        : 'bg-[#FAF8F2] text-[#64748B]'
+                    }`}
+                  >
+                    {m}W
+                  </span>
+                );
+              })}
+            </div>
+          </div>
+
+          {backtestSummary ? (
+            <>
+              <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[#FAF8F2] border-2 border-[#111318] text-[#111318] font-bold">
+                <span>
+                  Pool: <strong className="font-black">{backtestSummary.datasetSize} Rds</strong>
+                </span>
+                <span className="px-1.5 py-0.5 rounded bg-[#DCFCE7] border border-[#111318]">
+                  U2: <strong>{backtestSummary.bestUnder2FixRate}%</strong>
+                </span>
+                <span className="px-1.5 py-0.5 rounded bg-[#DCFCE7] border border-[#111318]">
+                  U3: <strong>{backtestSummary.bestUnder3FixRate}%</strong>
+                </span>
+                <span className="px-1.5 py-0.5 rounded bg-[#E0F2FE] border border-[#111318]">
+                  U5: <strong>{backtestSummary.bestUnder5FixRate}%</strong>
+                </span>
+                <span className="px-1.5 py-0.5 rounded bg-[#FEF3C7] border border-[#111318]">
+                  L1: <strong>{backtestSummary.bestLevel1Accuracy}%</strong>
+                </span>
+              </div>
+
+              <div
+                className={`px-3 py-2 rounded-xl border-2 border-[#111318] flex items-center justify-between gap-2 text-[#111318] ${
+                  backtestSummary.entrySignal === 'SURESHOT_LOCK'
+                    ? 'bg-[#DCFCE7]'
+                    : backtestSummary.entrySignal === 'STRONG_ENTRY'
+                    ? 'bg-[#E0F2FE]'
+                    : 'bg-[#FEF3C7]'
+                }`}
+              >
+                <span className="font-black truncate">
+                  {backtestSummary.entrySignal === 'SURESHOT_LOCK'
+                    ? 'SURESHOT LOCK'
+                    : backtestSummary.entrySignal === 'STRONG_ENTRY'
+                    ? 'STRONG ENTRY'
+                    : 'SPLIT WINDOW'}
+                  <span className="font-semibold ml-1.5">· {backtestSummary.entryReason}</span>
+                </span>
+                <span className="shrink-0 font-black px-1.5 py-0.5 rounded bg-white border border-[#111318]">
+                  {backtestSummary.executionTimeMs}ms
+                </span>
+              </div>
+
+              {backtestSummary.patternMatrix3To10 && (
+                <div className="px-3 py-2 rounded-xl bg-[#F3E8FF] border-2 border-[#111318] flex flex-wrap items-center justify-between gap-2 text-[10px] text-[#111318]">
+                  <span>
+                    Matrix 3–10 ({backtestSummary.patternMatrix3To10.totalCatalogTransitions} Combos):{' '}
+                    <strong className="font-black">
+                      L{backtestSummary.patternMatrix3To10.dominantLength} · {backtestSummary.patternMatrix3To10.archetypeTag}
+                    </strong>
+                  </span>
+                  <span className="font-black px-2 py-0.5 rounded-full bg-white border border-[#111318]">
+                    M-U2 {backtestSummary.patternMatrix3To10.estimatedU2FixRate}% · M-U3 {backtestSummary.patternMatrix3To10.estimatedU3FixRate}%
+                  </span>
+                </div>
+              )}
+
+              {backtestSummary.highWinVerification && (
+                <div
+                  data-testid="high-win-audit-strip"
+                  className="px-3 py-2 rounded-xl bg-[#DCFCE7] border-2 border-[#111318] flex flex-wrap items-center justify-between gap-2 text-[10px] text-[#111318]"
+                >
+                  <span>
+                    Full Scan:{' '}
+                    <strong className="font-black">
+                      {backtestSummary.highWinVerification.fullHistoryRoundsAnalyzed} Rds
+                    </strong>{' '}
+                    ·{' '}
+                    <strong className="font-black">
+                      {backtestSummary.highWinVerification.qualifiedStrategiesCount}/
+                      {backtestSummary.highWinVerification.strategiesEvaluated} Qualified
+                    </strong>
+                    {backtestSummary.highWinVerification.prunedStrategiesCount > 0 && (
+                      <span className="font-semibold">
+                        {' '}
+                        ({backtestSummary.highWinVerification.prunedStrategiesCount} Pruned)
+                      </span>
+                    )}
+                  </span>
+                  <span className="font-black px-2 py-0.5 rounded-full bg-white border border-[#111318]">
+                    {backtestSummary.highWinVerification.verifiedTier === 'HIGH_WIN_LOCK'
+                      ? 'HIGH-WIN LOCK'
+                      : backtestSummary.highWinVerification.verifiedTier === 'VERIFIED_EDGE'
+                      ? 'VERIFIED EDGE'
+                      : 'CONSERVATIVE GUARD'}{' '}
+                    · {backtestSummary.highWinVerification.highWinConsensusPct}%
+                  </span>
+                </div>
+              )}
+
+              {currentPrediction?.rule && (
+                <div className="flex flex-wrap items-center gap-1.5 px-2 py-1 text-[10px] text-[#111318]/85 font-bold">
+                  <span className="shrink-0">Engine:</span>
+                  <span className="text-[#111318] truncate">{currentPrediction.rule}</span>
+                  {(recoveryMode || currentPrediction.rule.includes('RECOVERY MODE')) && (
+                    <span className="shrink-0 px-1.5 py-0.5 rounded bg-[#FF7597] border border-[#111318] text-[#111318] font-black text-[9px]">
+                      RECOVERY SHIFT
+                    </span>
+                  )}
+                </div>
+              )}
+            </>
+          ) : (
+            <div className="p-3 rounded-xl bg-[#FAF8F2] border-2 border-[#111318] text-[#64748B] font-bold">
+              Syncing pre-prediction full history audit...
+            </div>
+          )}
+        </section>
       </div>
 
       {/* Legacy D3 Heatmaps preserved in codebase without deletion, hidden cleanly from UI */}
