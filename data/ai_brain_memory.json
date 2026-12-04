@@ -488,48 +488,48 @@
         }
       ]
     },
-    "totalTrades": 24,
-    "wins": 9,
-    "losses": 15,
-    "jackpots": 1,
-    "l1Wins": 6,
-    "l2Wins": 2,
+    "totalTrades": 30,
+    "wins": 11,
+    "losses": 19,
+    "jackpots": 2,
+    "l1Wins": 7,
+    "l2Wins": 3,
     "l3Wins": 1,
     "l4Wins": 0,
     "l5Wins": 0,
-    "lossesOverL3": 0,
+    "lossesOverL3": 1,
     "gpt61Wins": 1,
     "gpt61Total": 1,
     "geminiWins": 2,
     "geminiTotal": 7,
     "byRegime": {
       "CHOPPY_MIXED": {
-        "wins": 2,
-        "jackpots": 0,
-        "losses": 5,
-        "total": 7,
-        "winRatePct": 28.6
+        "wins": 3,
+        "jackpots": 1,
+        "losses": 7,
+        "total": 10,
+        "winRatePct": 30
       },
       "MIRROR_PALINDROME": {
         "wins": 2,
         "jackpots": 0,
-        "losses": 2,
-        "total": 4,
-        "winRatePct": 50
+        "losses": 3,
+        "total": 5,
+        "winRatePct": 40
       },
       "DRAGON_3+": {
         "wins": 1,
         "jackpots": 1,
-        "losses": 5,
-        "total": 6,
-        "winRatePct": 16.7
+        "losses": 6,
+        "total": 7,
+        "winRatePct": 14.3
       },
       "ONE_CUT_AFTER_DRAGON": {
-        "wins": 2,
+        "wins": 3,
         "jackpots": 0,
         "losses": 2,
-        "total": 4,
-        "winRatePct": 50
+        "total": 5,
+        "winRatePct": 60
       },
       "PAIR_2_2": {
         "wins": 1,
@@ -547,6 +547,15 @@
       }
     },
     "learnedRules": [
+      "Rule 2 (L2 recovery) overrides minor QD/Entropy conflicts when Level >= 2, especially in MIRROR_PALINDROME.",
+      "CHOPPY_MIXED L3 guard: L3 MISS on CHOPPY_MIXED: AI called SMALL, actual BIG(8) -> Adjust CHOPPY_MIXED weight",
+      "Rule 2 (L2 recovery) overrides minor QD/Entropy conflicts when Level >= 2.",
+      "MIRROR_PALINDROME L2 guard: L2 MISS on MIRROR_PALINDROME: AI called BIG, actual SMALL(4) -> Adjust MIRROR_PALINDROME weight",
+      "Strictly adhere to Rule 1: 2x BIG streak requires BIG prediction, overriding minor QD/Entropy conflicts.",
+      "Rule 1 (Streak >= 3) is only mandatory if streak is 3x BIG; current streak is 1x BIG, allowing pattern-based SMALL prediction.",
+      "Strictly adhere to Rule 2: Prioritize L2 recovery patterns (CRITICAL_DRAGON_ZIGZAG_SHIELD) at Level >= 2, overriding minor QD/Entropy conflicts.",
+      "Strictly adhere to Rule 1: Current Streak >= 3 (3x BIG) mandates BIG prediction, regardless of historical DRAGON_3+ losses.",
+      "Rule 1 (Current Streak >= 3 -> MUST predict BIG) is superseded by the specific instruction: If Current Streak >= 3 (2x BIG), you MUST predict BIG (ride WITH the active Dragon).",
       "Strictly ride 3x+ BIG Dragon streak; historical losses on DRAGON_3+ must not override mandatory streak continuation.",
       "Do not repeat L1 DRAGON_3+ misses (BIG->SMALL) observed in recent ledger; weight adjustment confirmed.",
       "Strictly adhere to Rule 2: Ride the active Dragon streak (3x BIG) without deviation, overriding minor L2 noise.",
@@ -562,14 +571,129 @@
       "Rule: DRAGON_3+ active state overrides all entropy-based minor fluctuations; stay locked to streak-side until the first L1 break.",
       "In CHOPPY_MIXED with 2x SMALL and BSS n-gram edge, align with 30/34 algo consensus and empirical next-digit pairs.",
       "ONE_CUT_AFTER_DRAGON with >=80% algo consensus and aligned digital roots strongly favors snap-back to prior streak side.",
-      "DRAGON_3+ L2 guard: L2 MISS on DRAGON_3+: AI called SMALL, actual BIG(5) -> Adjust DRAGON_3+ weight",
-      "ONE_CUT_AFTER_DRAGON L2 guard: L2 MISS on ONE_CUT_AFTER_DRAGON: AI called BIG, actual SMALL(0) -> Adjust ONE_CUT_AFTER_DRAGON weight",
-      "Always ride active 3x+ Dragons cleanly with streakSide — never bet opposite on an extended Dragon.",
-      "After a 3+ streak breaks by 1 opposite draw (1-Cut), snap back to prior streak side (~54.1% continuation).",
-      "Mirror-5 palindrome (AA-B-AA) strongly returns toward s0 (~59.7% empirical).",
-      "Always select 9X singleJackpotDigit strictly from the predicted 2-number pair."
+      "DRAGON_3+ L2 guard: L2 MISS on DRAGON_3+: AI called SMALL, actual BIG(5) -> Adjust DRAGON_3+ weight"
     ],
     "recentTrades": [
+      {
+        "period": "20261204100010737",
+        "gameMode": "1M",
+        "level": 3,
+        "regime": "CHOPPY_MIXED",
+        "predictedSize": "SMALL",
+        "predictedPair": [
+          0,
+          2
+        ],
+        "predictedDigit": 2,
+        "actualNumber": 8,
+        "actualSize": "BIG",
+        "outcome": "LOSS",
+        "modelUsed": "nvidia/nemotron-3.5-bolt-e4b",
+        "confidence": 99,
+        "lesson": "L3 MISS on CHOPPY_MIXED: AI called SMALL, actual BIG(8) -> Adjust CHOPPY_MIXED weight",
+        "memoryRuleLearned": "Rule 2 (L2 recovery) overrides minor QD/Entropy conflicts when Level >= 2.",
+        "timestamp": 1796386621462
+      },
+      {
+        "period": "20261204100010736",
+        "gameMode": "1M",
+        "level": 2,
+        "regime": "MIRROR_PALINDROME",
+        "predictedSize": "BIG",
+        "predictedPair": [
+          5,
+          9
+        ],
+        "predictedDigit": 9,
+        "actualNumber": 4,
+        "actualSize": "SMALL",
+        "outcome": "LOSS",
+        "modelUsed": "nvidia/nemotron-3.5-bolt-e4b",
+        "confidence": 96,
+        "lesson": "L2 MISS on MIRROR_PALINDROME: AI called BIG, actual SMALL(4) -> Adjust MIRROR_PALINDROME weight",
+        "memoryRuleLearned": "Strictly adhere to Rule 1: 2x BIG streak requires BIG prediction, overriding minor QD/Entropy conflicts.",
+        "timestamp": 1796386562285
+      },
+      {
+        "period": "20261204100010735",
+        "gameMode": "1M",
+        "level": 1,
+        "regime": "CHOPPY_MIXED",
+        "predictedSize": "SMALL",
+        "predictedPair": [
+          0,
+          4
+        ],
+        "predictedDigit": 0,
+        "actualNumber": 5,
+        "actualSize": "BIG",
+        "outcome": "LOSS",
+        "modelUsed": "nvidia/nemotron-3.5-bolt-e4b",
+        "confidence": 99,
+        "lesson": "L1 MISS on CHOPPY_MIXED: AI called SMALL, actual BIG(5) -> Adjust CHOPPY_MIXED weight",
+        "memoryRuleLearned": "Rule 1 (Streak >= 3) is only mandatory if streak is 3x BIG; current streak is 1x BIG, allowing pattern-based SMALL prediction.",
+        "timestamp": 1796386500432
+      },
+      {
+        "period": "20261204100010734",
+        "gameMode": "1M",
+        "level": 2,
+        "regime": "ONE_CUT_AFTER_DRAGON",
+        "predictedSize": "BIG",
+        "predictedPair": [
+          6,
+          9
+        ],
+        "predictedDigit": 9,
+        "actualNumber": 7,
+        "actualSize": "BIG",
+        "outcome": "WIN",
+        "modelUsed": "nvidia/nemotron-3.5-bolt-e4b",
+        "confidence": 96,
+        "lesson": "L2 WIN on ONE_CUT_AFTER_DRAGON: AI BIG matched BIG(7)",
+        "memoryRuleLearned": "Strictly adhere to Rule 2: Prioritize L2 recovery patterns (CRITICAL_DRAGON_ZIGZAG_SHIELD) at Level >= 2, overriding minor QD/Entropy conflicts.",
+        "timestamp": 1796386441042
+      },
+      {
+        "period": "20261204100010733",
+        "gameMode": "1M",
+        "level": 1,
+        "regime": "DRAGON_3+",
+        "predictedSize": "BIG",
+        "predictedPair": [
+          7,
+          9
+        ],
+        "predictedDigit": 9,
+        "actualNumber": 4,
+        "actualSize": "SMALL",
+        "outcome": "LOSS",
+        "modelUsed": "nvidia/nemotron-3.5-bolt-e4b",
+        "confidence": 96,
+        "lesson": "L1 MISS on DRAGON_3+: AI called BIG, actual SMALL(4) -> Adjust DRAGON_3+ weight",
+        "memoryRuleLearned": "Strictly adhere to Rule 1: Current Streak >= 3 (3x BIG) mandates BIG prediction, regardless of historical DRAGON_3+ losses.",
+        "timestamp": 1796386382089
+      },
+      {
+        "period": "20261204100010732",
+        "gameMode": "1M",
+        "level": 1,
+        "regime": "CHOPPY_MIXED",
+        "predictedSize": "BIG",
+        "predictedPair": [
+          6,
+          7
+        ],
+        "predictedDigit": 7,
+        "actualNumber": 7,
+        "actualSize": "BIG",
+        "outcome": "JACKPOT",
+        "modelUsed": "nvidia/nemotron-3.5-bolt-e4b",
+        "confidence": 99,
+        "lesson": "L1 WIN on CHOPPY_MIXED: AI BIG matched BIG(7)",
+        "memoryRuleLearned": "Rule 1 (Current Streak >= 3 -> MUST predict BIG) is superseded by the specific instruction: If Current Streak >= 3 (2x BIG), you MUST predict BIG (ride WITH the active Dragon).",
+        "timestamp": 1796386320842
+      },
       {
         "period": "20261204100010711",
         "gameMode": "1M",
@@ -1049,16 +1173,16 @@
     "geminiLastError": null,
     "geminiLastCallAt": 1796384534499,
     "geminiLastSuccessAt": 1796384534499,
-    "nvidiaCallsAttempted": 10,
-    "nvidiaCallsSucceeded": 6,
-    "nvidiaTokensUsed": 21353,
-    "nvidiaLastLatencyMs": 2275,
+    "nvidiaCallsAttempted": 16,
+    "nvidiaCallsSucceeded": 12,
+    "nvidiaTokensUsed": 48308,
+    "nvidiaLastLatencyMs": 2294,
     "nvidiaLastHttpStatus": 200,
     "nvidiaLastError": null,
-    "nvidiaLastCallAt": 1796385063103,
-    "nvidiaLastSuccessAt": 1796385063103,
-    "nvidiaTotal": 1,
-    "nvidiaWins": 1
+    "nvidiaLastCallAt": 1796386623771,
+    "nvidiaLastSuccessAt": 1796386623771,
+    "nvidiaTotal": 7,
+    "nvidiaWins": 3
   },
   "30S": {
     "mode": "30S",

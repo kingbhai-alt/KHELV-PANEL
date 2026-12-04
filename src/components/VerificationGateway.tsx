@@ -17,8 +17,6 @@ interface VerificationGatewayProps {
   onClose?: () => void;
 }
 
-export const ADMIN_BYPASS_NUMBER = '655675576694';
-
 export const VerificationGateway: React.FC<VerificationGatewayProps> = ({
   initialStep = 'login',
   isLoggedIn,
@@ -66,15 +64,6 @@ export const VerificationGateway: React.FC<VerificationGatewayProps> = ({
       return;
     }
 
-    // Master Admin Bypass Check: Instant VIP Login & Direct Wingo Select
-    if (cleaned === ADMIN_BYPASS_NUMBER) {
-      sfx.win();
-      speakNotification('Master Admin Key Verified. Instant VIP Access Granted.');
-      onLogin(cleaned, true);
-      onVerified(cleaned, true);
-      setCurrentStep('wingo');
-      return;
-    }
 
     // Regular Mobile Number validation (min 6 to 15 digits)
     if (!/^\d{6,15}$/.test(cleaned)) {
@@ -265,7 +254,7 @@ export const VerificationGateway: React.FC<VerificationGatewayProps> = ({
                 type="text"
                 value={phoneInput}
                 onChange={(e) => setPhoneInput(e.target.value)}
-                placeholder="e.g. 9876543210 or Admin Key (655675576694)"
+                placeholder="e.g. 9876543210"
                 className="w-full px-4 py-3 rounded-xl bg-slate-900 border border-slate-700 focus:border-red-500 focus:ring-1 focus:ring-red-500 text-white font-mono text-sm outline-none shadow-inner"
                 autoFocus
               />
@@ -284,20 +273,6 @@ export const VerificationGateway: React.FC<VerificationGatewayProps> = ({
               <span>🔑</span>
               <span>LOGIN & CONTINUE TO HACK</span>
             </button>
-
-            {/* Quick Admin shortcut */}
-            <div className="flex items-center justify-between text-[11px] text-slate-400 pt-1 border-t border-slate-800/80">
-              <span>Admin Key: <code className="text-amber-400 font-bold">655675576694</code></span>
-              <button
-                type="button"
-                onClick={() => {
-                  setPhoneInput(ADMIN_BYPASS_NUMBER);
-                }}
-                className="text-sky-400 hover:text-sky-300 underline cursor-pointer"
-              >
-                Use Admin Key
-              </button>
-            </div>
           </form>
         )}
 

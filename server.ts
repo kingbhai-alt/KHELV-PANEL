@@ -198,78 +198,7 @@ function saveLicenses() {
   }
 }
 
-/**
- * Generate a cryptographically signed license key (KHELVPENEL format, optionally pre-locked to targetDeviceId)
- */
-export function generateSignedLicenseKey(
-  duration: '5M' | '1H' | '1D' | '7D' | '30D' | 'LIFETIME' = '7D',
-  tier: 'VIP' | 'PREMIUM' | 'ENTERPRISE' | 'ADMIN' | 'USER' = 'VIP',
-  targetDeviceId?: string | null
-): { licenseKey: string; keyId: string; expiresAt: number; durationSeconds: number; targetDeviceId?: string | null } {
-  let seconds = 7 * 86400;
-  if (duration === '5M') seconds = 300;
-  if (duration === '1H') seconds = 3600;
-  if (duration === '1D') seconds = 86400;
-  if (duration === '7D') seconds = 7 * 86400;
-  if (duration === '30D') seconds = 30 * 86400;
-  if (duration === 'LIFETIME') seconds = 100 * 365 * 86400;
-
-  const nowSec = Math.floor(Date.now() / 1000);
-  const expSec = nowSec + seconds;
-  const expHex = expSec.toString(16).toUpperCase();
-
-  // Unique Key ID (8 hex chars)
-  const kid = crypto.randomBytes(4).toString('hex').toUpperCase();
-  const cleanTargetDev = targetDeviceId ? targetDeviceId.trim().toUpperCase() : null;
-  const hwTag = cleanTargetDev
-    ? crypto.createHash('sha256').update(cleanTargetDev).digest('hex').slice(0, 8).toUpperCase()
-    : null;
-
-  // Payload for HMAC (KHELV PENEL standard, hardware-bound when hwTag present)
-  const payload = hwTag
-    ? `KLP:${tier}:${duration}:${kid}:${expSec}:${hwTag}`
-    : `KLP:${tier}:${duration}:${kid}:${expSec}`;
-  const sig = crypto
-    .createHmac('sha256', getSigningSecret())
-    .update(payload)
-    .digest('hex')
-    .slice(0, 16)
-    .toUpperCase();
-
-  const licenseKey = hwTag
-    ? `KHELVPENEL-${tier}-${duration}-${kid}-${expHex}-${hwTag}-${sig}`
-    : `KHELVPENEL-${tier}-${duration}-${kid}-${expHex}-${sig}`;
-  const expiresAt = expSec * 1000;
-
-  const record: LicenseRecord = {
-    keyId: `KLP-${kid}`,
-    licenseKey,
-    tier,
-    duration,
-    durationSeconds: seconds,
-    createdAt: Date.now(),
-    expiresAt,
-    boundDeviceId: cleanTargetDev,
-    boundHardwareSig: null,
-    targetDeviceId: cleanTargetDev,
-    firstActivatedAt: null,
-    lastSeenAt: null,
-    isRevoked: false,
-  };
-
-  licenseDb.set(licenseKey, record);
-  licenseDb.set(normalizeLicenseKey(licenseKey), record);
-  licenseDb.set(record.keyId, record);
-  saveLicenses();
-
-  return {
-    licenseKey,
-    keyId: record.keyId,
-    expiresAt,
-    durationSeconds: seconds,
-    targetDeviceId: cleanTargetDev,
-  };
-}
+// License keys are generated exclusively by the external KHELV Admin Panel and verified/synced here.
 
 /**
  * Validates cryptographic signature of key (supports 6-part unbound and 7-part HW8 hardware-locked keys)
@@ -873,34 +802,12 @@ async function startServer() {
     return res.json({ active: true, expiresAt: record.expiresAt });
   });
 
-  // Admin Hardware-Bound Key Generator Endpoint
-  app.post('/api/license/generate', (req, res) => {
-    const authHeader = req.headers.authorization || '';
-    const bearer = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
-    const tokenPayload = bearer ? verifyLicenseSessionToken(bearer) : null;
-    const { adminSecret, duration, tier, targetDeviceId } = req.body || {};
-
-    const authorizedByToken = Boolean(tokenPayload?.isAdmin);
-    const authorizedBySecret =
-      typeof adminSecret === 'string' && isAdminPasscodeOrKey(adminSecret);
-
-    if (!authorizedByToken && !authorizedBySecret) {
-      return res.status(401).json({ error: 'Unauthorized key generation' });
-    }
-
-    const generated = generateSignedLicenseKey(
-      duration || '7D',
-      tier || 'VIP',
-      typeof targetDeviceId === 'string' && targetDeviceId.trim() ? targetDeviceId.trim() : null
-    );
-    return res.json({
-      success: true,
-      key: generated.licenseKey,
-      keyId: generated.keyId,
-      duration: duration || '7D',
-      targetDeviceId: generated.targetDeviceId || null,
-      expiresAt: generated.expiresAt,
-      formattedExpiry: new Date(generated.expiresAt).toLocaleString(),
+  // Key generation is intentionally disabled in the user-facing app (handled by separate Admin Panel)
+  app.post('/api/license/generate', (_req, res) => {
+    return res.status(403).json({
+      success: false,
+      error: 'KEY_GENERATION_DISABLED',
+      message: 'Key generation is disabled in the user app. Issue keys from your separate KHELV Admin Panel.',
     });
   });
 

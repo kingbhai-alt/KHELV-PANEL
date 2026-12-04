@@ -311,14 +311,74 @@
     ]
   },
   "1M": {
-    "totalTrainedRounds": 79,
-    "l1Wins": 23,
-    "l2Wins": 6,
+    "totalTrainedRounds": 85,
+    "l1Wins": 24,
+    "l2Wins": 7,
     "l3Wins": 7,
-    "lossesOverL3": 3,
-    "geminiWins": 11,
-    "geminiTotal": 29,
+    "lossesOverL3": 4,
+    "geminiWins": 13,
+    "geminiTotal": 35,
     "recentLessons": [
+      {
+        "period": "20261204100010737",
+        "regime": "CHOPPY_MIXED",
+        "level": 3,
+        "aiPred": "SMALL",
+        "actualSize": "BIG",
+        "outcome": "LOSS",
+        "lesson": "L3 MISS on CHOPPY_MIXED: AI called SMALL, actual BIG(8) -> Adjust CHOPPY_MIXED weight",
+        "timestamp": 1796386621461
+      },
+      {
+        "period": "20261204100010736",
+        "regime": "MIRROR_PALINDROME",
+        "level": 2,
+        "aiPred": "BIG",
+        "actualSize": "SMALL",
+        "outcome": "LOSS",
+        "lesson": "L2 MISS on MIRROR_PALINDROME: AI called BIG, actual SMALL(4) -> Adjust MIRROR_PALINDROME weight",
+        "timestamp": 1796386562285
+      },
+      {
+        "period": "20261204100010735",
+        "regime": "CHOPPY_MIXED",
+        "level": 1,
+        "aiPred": "SMALL",
+        "actualSize": "BIG",
+        "outcome": "LOSS",
+        "lesson": "L1 MISS on CHOPPY_MIXED: AI called SMALL, actual BIG(5) -> Adjust CHOPPY_MIXED weight",
+        "timestamp": 1796386500432
+      },
+      {
+        "period": "20261204100010734",
+        "regime": "ONE_CUT_AFTER_DRAGON",
+        "level": 2,
+        "aiPred": "BIG",
+        "actualSize": "BIG",
+        "outcome": "WIN",
+        "lesson": "L2 WIN on ONE_CUT_AFTER_DRAGON: AI BIG matched BIG(7)",
+        "timestamp": 1796386441042
+      },
+      {
+        "period": "20261204100010733",
+        "regime": "DRAGON_3+",
+        "level": 1,
+        "aiPred": "BIG",
+        "actualSize": "SMALL",
+        "outcome": "LOSS",
+        "lesson": "L1 MISS on DRAGON_3+: AI called BIG, actual SMALL(4) -> Adjust DRAGON_3+ weight",
+        "timestamp": 1796386382089
+      },
+      {
+        "period": "20261204100010732",
+        "regime": "CHOPPY_MIXED",
+        "level": 1,
+        "aiPred": "BIG",
+        "actualSize": "BIG",
+        "outcome": "JACKPOT",
+        "lesson": "L1 WIN on CHOPPY_MIXED: AI BIG matched BIG(7)",
+        "timestamp": 1796386320841
+      },
       {
         "period": "20261204100010711",
         "regime": "DRAGON_3+",
@@ -558,66 +618,6 @@
         "outcome": "WIN",
         "lesson": "L1 WIN on CHOPPY_MIXED: AI SMALL matched SMALL(2)",
         "timestamp": 1796323918092
-      },
-      {
-        "period": "20261202100011330",
-        "regime": "ONE_CUT_AFTER_DRAGON",
-        "level": 1,
-        "aiPred": "SMALL",
-        "actualSize": "SMALL",
-        "outcome": "WIN",
-        "lesson": "L1 WIN on ONE_CUT_AFTER_DRAGON: AI SMALL matched SMALL(2)",
-        "timestamp": 1796249399607
-      },
-      {
-        "period": "20261202100010885",
-        "regime": "CHOPPY_MIXED",
-        "level": 1,
-        "aiPred": "SMALL",
-        "actualSize": "BIG",
-        "outcome": "LOSS",
-        "lesson": "L1 MISS on CHOPPY_MIXED: AI called SMALL, actual BIG(8) -> Adjust CHOPPY_MIXED weight",
-        "timestamp": 1796222702677
-      },
-      {
-        "period": "20261202100010884",
-        "regime": "MIRROR_PALINDROME",
-        "level": 1,
-        "aiPred": "SMALL",
-        "actualSize": "SMALL",
-        "outcome": "WIN",
-        "lesson": "L1 WIN on MIRROR_PALINDROME: AI SMALL matched SMALL(2)",
-        "timestamp": 1796222641004
-      },
-      {
-        "period": "20261202100010883",
-        "regime": "MIRROR_PALINDROME",
-        "level": 2,
-        "aiPred": "BIG",
-        "actualSize": "BIG",
-        "outcome": "WIN",
-        "lesson": "L2 WIN on MIRROR_PALINDROME: AI BIG matched BIG(9)",
-        "timestamp": 1796222581381
-      },
-      {
-        "period": "20261202100010882",
-        "regime": "CHOPPY_MIXED",
-        "level": 1,
-        "aiPred": "SMALL",
-        "actualSize": "BIG",
-        "outcome": "LOSS",
-        "lesson": "L1 MISS on CHOPPY_MIXED: AI called SMALL, actual BIG(6) -> Adjust CHOPPY_MIXED weight",
-        "timestamp": 1796222520302
-      },
-      {
-        "period": "20261202100010733",
-        "regime": "CHOPPY_MIXED",
-        "level": 1,
-        "aiPred": "BIG",
-        "actualSize": "SMALL",
-        "outcome": "LOSS",
-        "lesson": "L1 MISS on CHOPPY_MIXED: AI called BIG, actual SMALL(1) -> Adjust CHOPPY_MIXED weight",
-        "timestamp": 1796213580495
       }
     ]
   },

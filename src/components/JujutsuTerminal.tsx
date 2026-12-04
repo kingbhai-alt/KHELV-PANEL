@@ -12,7 +12,6 @@ import {
 import {
   LicenseSession,
   formatRemainingTime,
-  generateHardwareBoundKey,
 } from '../services/licenseService';
 import { PatternAnalysisPanel } from './PatternAnalysisPanel';
 import {
@@ -128,17 +127,6 @@ export const JujutsuTerminal: React.FC<JujutsuTerminalProps> = ({
   const [isMutedState, setIsMutedState] = useState<boolean>(() => getMuted());
   const [isVoiceOn, setIsVoiceOn] = useState<boolean>(() => getVoiceEnabled());
   const [selectedHistoryPopup, setSelectedHistoryPopup] = useState<HistoryLogRow | null>(null);
-  const [adminTargetDevice, setAdminTargetDevice] = useState<string>('');
-  const [adminDuration, setAdminDuration] = useState<'5M' | '1H' | '1D' | '7D' | '30D' | 'LIFETIME'>('7D');
-  const [adminTier, setAdminTier] = useState<'VIP' | 'PREMIUM' | 'ENTERPRISE' | 'ADMIN'>('VIP');
-  const [adminGenerating, setAdminGenerating] = useState<boolean>(false);
-  const [adminGeneratedKey, setAdminGeneratedKey] = useState<{
-    key: string;
-    formattedExpiry: string;
-    targetDeviceId: string;
-  } | null>(null);
-  const [adminGenError, setAdminGenError] = useState<string>('');
-  const [copiedGeneratedKey, setCopiedGeneratedKey] = useState<boolean>(false);
 
   const handleCloseCelebration = useCallback(() => {
     setSelectedHistoryPopup(null);
@@ -300,35 +288,6 @@ export const JujutsuTerminal: React.FC<JujutsuTerminalProps> = ({
     const enabled = toggleVoice();
     setIsVoiceOn(enabled);
     sfx.click();
-  };
-
-  const handleGenerateHwKey = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const target = adminTargetDevice.trim().toUpperCase();
-    if (!target || target.length < 6) {
-      setAdminGenError('Enter a valid target Device Hardware ID (e.g. DEV-XXXX-XXXX-XXXX-XXXX).');
-      return;
-    }
-    setAdminGenError('');
-    setAdminGenerating(true);
-    setAdminGeneratedKey(null);
-    const res = await generateHardwareBoundKey({
-      targetDeviceId: target,
-      duration: adminDuration,
-      tier: adminTier,
-    });
-    setAdminGenerating(false);
-    if (res.success && res.key) {
-      setAdminGeneratedKey({
-        key: res.key,
-        formattedExpiry: res.formattedExpiry || adminDuration,
-        targetDeviceId: res.targetDeviceId || target,
-      });
-      sfx.win();
-    } else {
-      setAdminGenError(res.error || 'Could not generate key.');
-      sfx.error();
-    }
   };
 
   const recentTape = useMemo(() => drawItems.slice(0, 16), [drawItems]);
@@ -1292,125 +1251,17 @@ export const JujutsuTerminal: React.FC<JujutsuTerminalProps> = ({
                   <span className="text-[#0369A1] font-black">{remainingTimeStr}</span>
                 </div>
               </div>
+              <p className="mt-2.5 text-[11px] font-mono font-bold text-[#64748B]">
+                Access keys are issued &amp; managed exclusively via your external KHELV Admin Panel.
+              </p>
               <button
                 type="button"
                 onClick={onLogoutKey}
-                className="mt-3.5 w-full min-h-[44px] py-2 bg-[#FF7597] hover:bg-[#ff5f87] nb-btn text-[#111318] text-xs font-display font-black uppercase rounded-xl cursor-pointer"
+                className="mt-3 w-full min-h-[44px] py-2 bg-[#FF7597] hover:bg-[#ff5f87] nb-btn text-[#111318] text-xs font-display font-black uppercase rounded-xl cursor-pointer"
               >
                 Lock Terminal &amp; Switch Key
               </button>
             </div>
-
-            {licenseSession?.isAdmin && (
-              <div
-                data-testid="admin-hw-key-generator"
-                className="rounded-[24px] bg-[#FEF3C7] border-2 border-[#111318] shadow-[4px_4px_0px_#111318] p-4"
-              >
-                <div className="flex items-center justify-between mb-2">
-                  <h3 className="font-display font-black text-[#111318] text-sm uppercase">
-                    ADMIN HARDWARE-BOUND KEY GENERATOR
-                  </h3>
-                  <span className="text-[10px] font-mono px-2.5 py-0.5 rounded-full bg-[#111318] text-[#F8CE3B] font-black">
-                    STRICT HW LOCK
-                  </span>
-                </div>
-                <p className="text-[11px] text-[#111318]/80 font-semibold mb-3">
-                  Mint an encrypted key locked permanently to a single Hardware Device ID with automatic expiration.
-                </p>
-                <form onSubmit={handleGenerateHwKey} className="space-y-2.5 text-xs font-mono">
-                  <div>
-                    <label className="block text-[10px] text-[#111318] font-black uppercase mb-1">
-                      Target Device Hardware ID
-                    </label>
-                    <input
-                      type="text"
-                      data-testid="admin-target-device-input"
-                      value={adminTargetDevice}
-                      onChange={(e) => setAdminTargetDevice(e.target.value)}
-                      placeholder="DEV-XXXX-XXXX-XXXX-XXXX"
-                      className="w-full px-3 py-2 rounded-xl bg-white border-2 border-[#111318] outline-none text-[#111318] font-bold uppercase"
-                    />
-                  </div>
-                  <div className="grid grid-cols-2 gap-2">
-                    <div>
-                      <label className="block text-[10px] text-[#111318] font-black uppercase mb-1">
-                        Validity Duration
-                      </label>
-                      <select
-                        data-testid="admin-duration-select"
-                        value={adminDuration}
-                        onChange={(e) => setAdminDuration(e.target.value as any)}
-                        className="w-full px-2.5 py-2 rounded-xl bg-white border-2 border-[#111318] text-[#111318] font-bold outline-none"
-                      >
-                        <option value="5M">5 Minutes</option>
-                        <option value="1H">1 Hour</option>
-                        <option value="1D">1 Day</option>
-                        <option value="7D">7 Days</option>
-                        <option value="30D">30 Days</option>
-                        <option value="LIFETIME">Lifetime</option>
-                      </select>
-                    </div>
-                    <div>
-                      <label className="block text-[10px] text-[#111318] font-black uppercase mb-1">
-                        Tier
-                      </label>
-                      <select
-                        data-testid="admin-tier-select"
-                        value={adminTier}
-                        onChange={(e) => setAdminTier(e.target.value as any)}
-                        className="w-full px-2.5 py-2 rounded-xl bg-white border-2 border-[#111318] text-[#111318] font-bold outline-none"
-                      >
-                        <option value="VIP">VIP</option>
-                        <option value="PREMIUM">PREMIUM</option>
-                        <option value="ENTERPRISE">ENTERPRISE</option>
-                      </select>
-                    </div>
-                  </div>
-                  {adminGenError && (
-                    <div className="p-2.5 rounded-xl bg-[#FFE4EA] border-2 border-[#111318] text-[#BE123C] font-bold text-[11px]">
-                      {adminGenError}
-                    </div>
-                  )}
-                  <button
-                    type="submit"
-                    data-testid="admin-generate-key-btn"
-                    disabled={adminGenerating}
-                    className="w-full min-h-[42px] py-2 rounded-xl bg-[#4ADE80] hover:bg-[#3BD070] nb-btn text-[#111318] font-display font-black uppercase cursor-pointer disabled:opacity-50"
-                  >
-                    {adminGenerating ? 'Minting Key...' : 'Generate Hardware-Bound Key'}
-                  </button>
-                </form>
-                {adminGeneratedKey && (
-                  <div
-                    data-testid="admin-generated-key-output"
-                    className="mt-3 p-3 rounded-xl bg-white border-2 border-[#111318] space-y-1.5 text-[11px] font-mono"
-                  >
-                    <div className="flex items-center justify-between">
-                      <span className="text-[#15803D] font-black">
-                        Bound to {adminGeneratedKey.targetDeviceId}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          navigator.clipboard.writeText(adminGeneratedKey.key);
-                          setCopiedGeneratedKey(true);
-                          setTimeout(() => setCopiedGeneratedKey(false), 1800);
-                        }}
-                        className="px-2.5 py-0.5 rounded-lg bg-[#F8CE3B] border border-[#111318] text-[#111318] font-black cursor-pointer"
-                      >
-                        {copiedGeneratedKey ? 'Copied ✓' : 'Copy Key'}
-                      </button>
-                    </div>
-                    <div className="text-[#111318] font-black break-all select-all">
-                      {adminGeneratedKey.key}
-                    </div>
-                    <div className="text-[#64748B] font-bold">
-                      Expires: {adminGeneratedKey.formattedExpiry}
-                    </div>
-                  </div>
-                )}
-              </div>
-            )}
           </div>
         </main>
         )}

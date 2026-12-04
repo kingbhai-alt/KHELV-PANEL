@@ -215,55 +215,6 @@ export async function checkSessionHeartbeat(session: LicenseSession): Promise<{
 }
 
 /**
- * Admin-only API call to mint a hardware-bound license key on the server.
- */
-export async function generateHardwareBoundKey(params: {
-  targetDeviceId: string;
-  duration: '5M' | '1H' | '1D' | '7D' | '30D' | 'LIFETIME';
-  tier: 'VIP' | 'PREMIUM' | 'ENTERPRISE' | 'ADMIN';
-}): Promise<{
-  success: boolean;
-  key?: string;
-  keyId?: string;
-  formattedExpiry?: string;
-  targetDeviceId?: string;
-  error?: string;
-}> {
-  const token = getMemoryAuthToken();
-  if (!token) {
-    return { success: false, error: 'Admin session token required.' };
-  }
-
-  try {
-    const res = await fetch('/api/license/generate', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`,
-      },
-      body: JSON.stringify({
-        targetDeviceId: params.targetDeviceId.trim().toUpperCase(),
-        duration: params.duration,
-        tier: params.tier,
-      }),
-    });
-    const data = await res.json();
-    if (!res.ok || !data.success) {
-      return { success: false, error: data.error || 'Failed to generate hardware-bound key.' };
-    }
-    return {
-      success: true,
-      key: data.key,
-      keyId: data.keyId,
-      formattedExpiry: data.formattedExpiry,
-      targetDeviceId: data.targetDeviceId,
-    };
-  } catch {
-    return { success: false, error: 'Network error while generating license key.' };
-  }
-}
-
-/**
  * Format remaining time in a readable string.
  */
 export function formatRemainingTime(expiresAt: number): string {
