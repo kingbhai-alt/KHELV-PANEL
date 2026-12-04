@@ -753,7 +753,7 @@ test('recordNvidiaAttemptInAiBrain & recordGeminiAttemptInAiBrain track NVIDIA N
     actualNumber: 7,
     actualSize: 'BIG',
     outcome: 'JACKPOT',
-    modelUsed: 'meta/llama-3.3-70b-instruct',
+    modelUsed: 'nvidia/nemotron-3.5-lightning-30b-a3b',
     confidence: 97,
     lesson: 'NVIDIA NIM nailed 3x Dragon BIG + 9X digit 7.',
   });
@@ -772,14 +772,29 @@ test('recordNvidiaAttemptInAiBrain & recordGeminiAttemptInAiBrain track NVIDIA N
     confidence: 95,
     lesson: 'Gemini 4 Hydrogen nailed Zig-Zag SMALL.',
   });
+  brain = recordTradeInAiBrain(brain, {
+    period: '2026120410003',
+    gameMode: '1M',
+    level: 2,
+    regime: 'MIRROR_5',
+    predictedSize: 'BIG',
+    predictedPair: [6, 9],
+    predictedDigit: 6,
+    actualNumber: 6,
+    actualSize: 'BIG',
+    outcome: 'JACKPOT',
+    modelUsed: 'mistralai/mistral-large-4-1t-a52b',
+    confidence: 96,
+    lesson: 'NVIDIA Mistral Large fallback nailed Mirror-5.',
+  });
 
-  assert.equal(brain.nvidiaTotal, 1);
-  assert.equal(brain.nvidiaWins, 1);
+  assert.equal(brain.nvidiaTotal, 2);
+  assert.equal(brain.nvidiaWins, 2);
   assert.equal(brain.geminiTotal, 1);
   assert.equal(brain.geminiWins, 1);
 
   const briefing = buildAiBrainPromptContext(brain, 1);
-  assert.ok(briefing.includes('NVIDIA-NIM=100% (1/1)'));
+  assert.ok(briefing.includes('NVIDIA-NIM=100% (2/2)'));
   assert.ok(briefing.includes('GEMINI=100% (1/1)'));
 });
 

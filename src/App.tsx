@@ -817,7 +817,7 @@ export default function App() {
               aiModelUsedByPeriodRef.current.get(latestIssue) ||
               serverAiStatusRef.current?.activeBrainModel ||
               (serverAiStatusRef.current?.nvidiaConfigured
-                ? serverAiStatusRef.current.nvidiaModel || 'meta/llama-3.3-70b-instruct'
+                ? serverAiStatusRef.current.nvidiaModel || 'nvidia/nemotron-3.5-bolt-e4b'
                 : serverAiStatusRef.current?.geminiConfigured
                 ? serverAiStatusRef.current.geminiModel || 'gemini-4-hydrogen'
                 : '34-Algo-Quant');
@@ -1144,7 +1144,7 @@ export default function App() {
             payload.targetPeriod,
             insight.model ||
               (insight.provider === 'NVIDIA_NIM'
-                ? 'meta/llama-3.3-70b-instruct'
+                ? 'nvidia/nemotron-3.5-bolt-e4b'
                 : insight.provider === 'XINGCHI_GPT61_SOL'
                 ? 'gpt-6.1-sol'
                 : 'gemini-4-hydrogen')

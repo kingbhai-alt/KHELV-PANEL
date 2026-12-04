@@ -1528,6 +1528,30 @@ async function startServer() {
 
   let xingchiBlockedUntilMs = 0;
 
+  const NVIDIA_DEFAULT_CANDIDATES = [
+    'nvidia/nemotron-3.5-bolt-e4b',
+    'minimaxai/minimax-m3.1-flash',
+    'z-ai/glm-5.3-flash',
+    'moonshotai/kimi-k3.1-pro',
+    'google/gemma-3-4b-it',
+    'mistralai/mistral-large-4-1t-a52b',
+    'google/gemma-3-12b-it',
+    'nvidia/nemotron-3.5-lightning-30b-a3b',
+  ] as const;
+  const retiredNvidiaModels = new Set<string>(['meta/llama-3.3-70b-instruct']);
+  let activeWorkingNvidiaModel: string | null = null;
+
+  // Clear stale HTTP 410 retired-model errors from persisted brain memory after server upgrade
+  for (const [mKey, brainVal] of aiBrainByMode.entries()) {
+    if (brainVal.nvidiaLastHttpStatus === 410) {
+      aiBrainByMode.set(mKey, {
+        ...brainVal,
+        nvidiaLastHttpStatus: null,
+        nvidiaLastError: null,
+      });
+    }
+  }
+
   function getActiveGpt61ModelName(): string {
     return process.env.XINGCHI_MODEL?.trim() || 'gpt-6.1-sol';
   }
@@ -1542,7 +1566,17 @@ async function startServer() {
   }
 
   function getActiveNvidiaModelName(): string {
-    return process.env.NVIDIA_MODEL?.trim() || 'meta/llama-3.3-70b-instruct';
+    const envModel = process.env.NVIDIA_MODEL?.trim();
+    if (envModel && !retiredNvidiaModels.has(envModel)) {
+      return envModel;
+    }
+    if (activeWorkingNvidiaModel && !retiredNvidiaModels.has(activeWorkingNvidiaModel)) {
+      return activeWorkingNvidiaModel;
+    }
+    return (
+      NVIDIA_DEFAULT_CANDIDATES.find((m) => !retiredNvidiaModels.has(m)) ||
+      NVIDIA_DEFAULT_CANDIDATES[0]
+    );
   }
 
   function getSanitizedNvidiaKey(): string {
@@ -1665,6 +1699,10 @@ async function startServer() {
         .trim();
       if (joined) return joined;
     }
+    const reasoningContent = apiJson?.choices?.[0]?.message?.reasoning_content;
+    if (typeof reasoningContent === 'string' && reasoningContent.includes('{')) {
+      return reasoningContent.trim();
+    }
     if (typeof apiJson?.choices?.[0]?.text === 'string' && apiJson.choices[0].text.trim()) {
       return apiJson.choices[0].text.trim();
     }
@@ -1692,6 +1730,7 @@ async function startServer() {
     timeoutMs?: number;
   }): Promise<{
     ok: boolean;
+    modelUsed?: string;
     contentText?: string;
     tokensUsed: number;
     latencyMs: number;
@@ -1700,7 +1739,6 @@ async function startServer() {
   }> {
     const startMs = Date.now();
     const nvidiaKey = getSanitizedNvidiaKey();
-    const nvidiaModel = getActiveNvidiaModelName();
     if (!nvidiaKey) {
       return {
         ok: false,
@@ -1711,98 +1749,161 @@ async function startServer() {
       };
     }
 
+    const envModel = process.env.NVIDIA_MODEL?.trim();
+    const candidateModels = Array.from(
+      new Set([
+        ...(envModel ? [envModel] : []),
+        ...(activeWorkingNvidiaModel ? [activeWorkingNvidiaModel] : []),
+        ...NVIDIA_DEFAULT_CANDIDATES,
+      ])
+    ).filter((m) => !retiredNvidiaModels.has(m));
+
+    if (candidateModels.length === 0) {
+      candidateModels.push(NVIDIA_DEFAULT_CANDIDATES[0]);
+    }
+
     const endpointUrl = getValidatedNvidiaEndpoint();
-    const maxTokens = params.maxTokens || 900;
-    const timeoutMs = params.timeoutMs || 22000;
+    const maxTokens = Math.max(params.maxTokens || 1100, 1100);
+    const totalBudgetMs = Math.max(params.timeoutMs || 24000, 16000);
     const headers: Record<string, string> = {
       'Content-Type': 'application/json',
       Accept: 'application/json',
       Authorization: `Bearer ${nvidiaKey}`,
     };
 
-    const attempts: Array<Record<string, any>> = [
-      {
-        model: nvidiaModel,
+    let lastStatus: number | null = null;
+    let lastError = 'Unknown NVIDIA NIM API failure';
+    let lastAttemptedModel = candidateModels[0];
+    const traceParts: string[] = [];
+
+    for (const candidateModel of candidateModels) {
+      const elapsedMs = Date.now() - startMs;
+      const remainingMs = totalBudgetMs - elapsedMs;
+      if (remainingMs < 3500) {
+        traceParts.push(`${candidateModel}(budget_skip)`);
+        break;
+      }
+
+      lastAttemptedModel = candidateModel;
+      const perCallTimeoutMs = Math.min(9500, remainingMs);
+      const isNemotron = candidateModel.includes('nemotron');
+      const baseBody: Record<string, any> = {
+        model: candidateModel,
         temperature: 0.15,
         top_p: 0.9,
         max_tokens: maxTokens,
-        response_format: { type: 'json_object' },
         messages: [
           { role: 'system', content: params.systemInstruction },
           { role: 'user', content: params.prompt },
         ],
-      },
-      {
-        model: nvidiaModel,
-        temperature: 0.15,
-        max_tokens: maxTokens,
-        messages: [
-          { role: 'system', content: params.systemInstruction },
-          { role: 'user', content: params.prompt },
-        ],
-      },
-    ];
+      };
+      if (isNemotron) {
+        baseBody.chat_template_kwargs = { enable_thinking: false };
+      }
 
-    let lastStatus: number | null = null;
-    let lastError = 'Unknown NVIDIA NIM API failure';
+      const payloads: Array<Record<string, any>> = [
+        { ...baseBody, response_format: { type: 'json_object' } },
+        {
+          model: candidateModel,
+          temperature: 0.15,
+          max_tokens: maxTokens,
+          messages: baseBody.messages,
+        },
+      ];
 
-    for (let i = 0; i < attempts.length; i++) {
-      try {
-        const upstreamRes = await fetch(endpointUrl, {
-          method: 'POST',
-          signal: AbortSignal.timeout(timeoutMs),
-          headers,
-          body: JSON.stringify(attempts[i]),
-        });
-        lastStatus = upstreamRes.status;
-        const rawBodyText = await upstreamRes.text();
+      let fatalAuthOrQuota = false;
 
-        if (upstreamRes.ok) {
-          const apiJson = JSON.parse(rawBodyText);
-          const contentText = extractXingChiContentText(apiJson);
-          if (contentText) {
-            return {
-              ok: true,
-              contentText,
-              tokensUsed: extractXingChiTokens(apiJson),
-              latencyMs: Date.now() - startMs,
-              httpStatus: upstreamRes.status,
-            };
-          }
-          lastError = `HTTP ${upstreamRes.status} returned empty NVIDIA NIM content`;
-          continue;
-        }
-
-        let errDetail = rawBodyText.slice(0, 180);
+      for (let i = 0; i < payloads.length; i++) {
+        const callStart = Date.now();
         try {
-          const parsedErr = JSON.parse(rawBodyText);
-          errDetail = String(parsedErr?.error?.message || parsedErr?.detail || parsedErr?.message || errDetail).slice(0, 200);
-        } catch {
-          // keep truncated raw text
-        }
-        lastError = `HTTP ${upstreamRes.status}: ${errDetail}`;
-        console.warn(`[NVIDIA-NIM] Attempt ${i + 1} (${nvidiaModel}) failed: ${lastError}`);
+          const upstreamRes = await fetch(endpointUrl, {
+            method: 'POST',
+            signal: AbortSignal.timeout(perCallTimeoutMs),
+            headers,
+            body: JSON.stringify(payloads[i]),
+          });
+          lastStatus = upstreamRes.status;
+          const rawBodyText = await upstreamRes.text();
+          const callMs = Date.now() - callStart;
 
-        if (
-          upstreamRes.status === 401 ||
-          upstreamRes.status === 402 ||
-          upstreamRes.status === 403 ||
-          upstreamRes.status === 429
-        ) {
+          if (upstreamRes.ok) {
+            const apiJson = JSON.parse(rawBodyText);
+            const contentText = extractXingChiContentText(apiJson);
+            if (contentText) {
+              activeWorkingNvidiaModel = candidateModel;
+              return {
+                ok: true,
+                modelUsed: candidateModel,
+                contentText,
+                tokensUsed: extractXingChiTokens(apiJson),
+                latencyMs: Date.now() - startMs,
+                httpStatus: upstreamRes.status,
+              };
+            }
+            lastError = `HTTP ${upstreamRes.status} returned empty content`;
+            traceParts.push(`${candidateModel}(200-empty:${callMs}ms)`);
+            continue;
+          }
+
+          let errDetail = rawBodyText.slice(0, 180);
+          try {
+            const parsedErr = JSON.parse(rawBodyText);
+            errDetail = String(
+              parsedErr?.error?.message || parsedErr?.detail || parsedErr?.message || errDetail
+            ).slice(0, 200);
+          } catch {
+            // keep truncated raw text
+          }
+          lastError = `HTTP ${upstreamRes.status}: ${errDetail}`;
+          traceParts.push(`${candidateModel}(${upstreamRes.status}:${callMs}ms)`);
+          console.warn(`[NVIDIA-NIM] Model ${candidateModel} attempt ${i + 1} failed (${callMs}ms): ${lastError}`);
+
+          // Model retired (410) or missing (404) -> mark retired immediately & switch to next model
+          if (upstreamRes.status === 410 || upstreamRes.status === 404) {
+            retiredNvidiaModels.add(candidateModel);
+            if (activeWorkingNvidiaModel === candidateModel) {
+              activeWorkingNvidiaModel = null;
+            }
+            break;
+          }
+
+          if (
+            upstreamRes.status === 401 ||
+            upstreamRes.status === 402 ||
+            upstreamRes.status === 403 ||
+            upstreamRes.status === 429
+          ) {
+            fatalAuthOrQuota = true;
+            break;
+          }
+
+          // Only retry plain payload (attempt 2) on HTTP 400/422 (e.g. response_format or chat_template_kwargs unsupported)
+          if (upstreamRes.status !== 400 && upstreamRes.status !== 422) {
+            break;
+          }
+        } catch (err: any) {
+          const callMs = Date.now() - callStart;
+          lastError = String(err?.message || err).slice(0, 180);
+          traceParts.push(`${candidateModel}(err:${callMs}ms)`);
+          console.warn(`[NVIDIA-NIM] Model ${candidateModel} attempt ${i + 1} exception (${callMs}ms): ${lastError}`);
+          // Do not burn another timeout on the same model
           break;
         }
-      } catch (err: any) {
-        lastError = String(err?.message || err).slice(0, 180);
-        console.warn(`[NVIDIA-NIM] Attempt ${i + 1} exception: ${lastError}`);
+      }
+
+      if (fatalAuthOrQuota) {
+        break;
       }
     }
 
+    const traceSummary = traceParts.length > 0 ? ` [${traceParts.join(', ')}]` : '';
     return {
       ok: false,
+      modelUsed: lastAttemptedModel,
       tokensUsed: 0,
       latencyMs: Date.now() - startMs,
       httpStatus: lastStatus,
-      errorMessage: lastError,
+      errorMessage: `${lastError}${traceSummary}`.slice(0, 320),
     };
   }
 
@@ -2236,7 +2337,7 @@ async function startServer() {
   }
 
   function extractJsonPayload(rawText: string): any {
-    const trimmed = rawText.trim();
+    const trimmed = rawText.replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
     try {
       return JSON.parse(trimmed);
     } catch {
@@ -2534,7 +2635,7 @@ ${lessonsText}`;
           return res.json({
             ok: true,
             provider: 'NVIDIA_NIM',
-            model: nvidiaModelName,
+            model: nvResult.modelUsed || nvidiaModelName,
             ...sanitized,
             tokensUsed: nvResult.tokensUsed,
             latencyMs: Date.now() - startMs,

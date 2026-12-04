@@ -344,7 +344,12 @@ export function recordTradeInAiBrain(
     lowerModel.includes('nemotron') ||
     lowerModel.includes('deepseek') ||
     lowerModel.includes('qwen') ||
-    lowerModel.includes('mistral');
+    lowerModel.includes('mistral') ||
+    lowerModel.includes('gemma-3') ||
+    lowerModel.includes('kimi') ||
+    lowerModel.includes('minimax') ||
+    lowerModel.includes('glm-') ||
+    lowerModel.includes('step-');
 
   const nextRules = [...prevState.learnedRules];
   const candidateRule = trade.memoryRuleLearned?.trim();

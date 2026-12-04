@@ -2,7 +2,7 @@
   "1M": {
     "mode": "1M",
     "bootstrapDrawsCount": 2697,
-    "lastBootstrappedAt": 1796375325989,
+    "lastBootstrappedAt": 1796384965935,
     "streakStats": [
       {
         "bucket": "1x",
@@ -488,20 +488,20 @@
         }
       ]
     },
-    "totalTrades": 21,
-    "wins": 8,
-    "losses": 13,
-    "jackpots": 0,
+    "totalTrades": 24,
+    "wins": 9,
+    "losses": 15,
+    "jackpots": 1,
     "l1Wins": 6,
     "l2Wins": 2,
-    "l3Wins": 0,
+    "l3Wins": 1,
     "l4Wins": 0,
     "l5Wins": 0,
     "lossesOverL3": 0,
     "gpt61Wins": 1,
     "gpt61Total": 1,
     "geminiWins": 2,
-    "geminiTotal": 5,
+    "geminiTotal": 7,
     "byRegime": {
       "CHOPPY_MIXED": {
         "wins": 2,
@@ -518,18 +518,18 @@
         "winRatePct": 50
       },
       "DRAGON_3+": {
-        "wins": 0,
-        "jackpots": 0,
-        "losses": 4,
-        "total": 4,
-        "winRatePct": 0
+        "wins": 1,
+        "jackpots": 1,
+        "losses": 5,
+        "total": 6,
+        "winRatePct": 16.7
       },
       "ONE_CUT_AFTER_DRAGON": {
         "wins": 2,
         "jackpots": 0,
-        "losses": 1,
-        "total": 3,
-        "winRatePct": 66.7
+        "losses": 2,
+        "total": 4,
+        "winRatePct": 50
       },
       "PAIR_2_2": {
         "wins": 1,
@@ -547,6 +547,11 @@
       }
     },
     "learnedRules": [
+      "Strictly ride 3x+ BIG Dragon streak; historical losses on DRAGON_3+ must not override mandatory streak continuation.",
+      "Do not repeat L1 DRAGON_3+ misses (BIG->SMALL) observed in recent ledger; weight adjustment confirmed.",
+      "Strictly adhere to Rule 2: Ride the active Dragon streak (3x BIG) without deviation, overriding minor L2 noise.",
+      "ONE_CUT_AFTER_DRAGON L2 guard: L2 MISS on ONE_CUT_AFTER_DRAGON: AI called BIG, actual SMALL(1) -> Adjust ONE_CUT_AFTER_DRAGON weight",
+      "During 3+ dragon streaks, terminate all independent entropy queries and lock position to the streak direction regardless of digital root bias.",
       "During CHOPPY_MIXED periods following a 2x SMALL streak, prioritize SMALL entries over raw digit roots to satisfy the BSS N-gram frequency edge.",
       "During 3+ dragon streaks, terminate all counter-trend analytical queries and lock to streak direction until L1 reversal confirmed.",
       "Enforce strict DRAGON_3+ streak continuation until the first L1 break, ignoring L2 counter-trend noise to maximize the 56.3% 4x continuation edge.",
@@ -565,6 +570,65 @@
       "Always select 9X singleJackpotDigit strictly from the predicted 2-number pair."
     ],
     "recentTrades": [
+      {
+        "period": "20261204100010711",
+        "gameMode": "1M",
+        "level": 3,
+        "regime": "DRAGON_3+",
+        "predictedSize": "BIG",
+        "predictedPair": [
+          7,
+          8
+        ],
+        "predictedDigit": 7,
+        "actualNumber": 7,
+        "actualSize": "BIG",
+        "outcome": "JACKPOT",
+        "modelUsed": "nvidia/nemotron-3.5-bolt-e4b",
+        "confidence": 99,
+        "lesson": "L3 WIN on DRAGON_3+: AI BIG matched BIG(7)",
+        "memoryRuleLearned": "Strictly ride 3x+ BIG Dragon streak; historical losses on DRAGON_3+ must not override mandatory streak continuation.",
+        "timestamp": 1796385060797
+      },
+      {
+        "period": "20261204100010696",
+        "gameMode": "1M",
+        "level": 2,
+        "regime": "ONE_CUT_AFTER_DRAGON",
+        "predictedSize": "BIG",
+        "predictedPair": [
+          6,
+          9
+        ],
+        "predictedDigit": 9,
+        "actualNumber": 1,
+        "actualSize": "SMALL",
+        "outcome": "LOSS",
+        "modelUsed": "gemini-3.1-flash-lite",
+        "confidence": 96,
+        "lesson": "L2 MISS on ONE_CUT_AFTER_DRAGON: AI called BIG, actual SMALL(1) -> Adjust ONE_CUT_AFTER_DRAGON weight",
+        "timestamp": 1796384158904
+      },
+      {
+        "period": "20261204100010695",
+        "gameMode": "1M",
+        "level": 1,
+        "regime": "DRAGON_3+",
+        "predictedSize": "BIG",
+        "predictedPair": [
+          6,
+          8
+        ],
+        "predictedDigit": 6,
+        "actualNumber": 4,
+        "actualSize": "SMALL",
+        "outcome": "LOSS",
+        "modelUsed": "gemini-3.1-flash-lite",
+        "confidence": 96,
+        "lesson": "L1 MISS on DRAGON_3+: AI called BIG, actual SMALL(4) -> Adjust DRAGON_3+ weight",
+        "memoryRuleLearned": "During 3+ dragon streaks, terminate all independent entropy queries and lock position to the streak direction regardless of digital root bias.",
+        "timestamp": 1796384099547
+      },
       {
         "period": "20261204100010539",
         "gameMode": "1M",
@@ -978,13 +1042,23 @@
     "gpt61LastError": "HTTP 403: XingChi blocks web servers/SDKs (only permits desktop coding tools: Codex, OpenCode, Cursor, Claude Code). Fallback AI active.",
     "gpt61LastCallAt": 1796375120074,
     "gpt61LastSuccessAt": null,
-    "geminiCallsAttempted": 2,
-    "geminiCallsSucceeded": 2,
+    "geminiCallsAttempted": 5,
+    "geminiCallsSucceeded": 4,
     "geminiLastModel": "gemini-3.1-flash-lite",
-    "geminiLastLatencyMs": 4526,
+    "geminiLastLatencyMs": 116204,
     "geminiLastError": null,
-    "geminiLastCallAt": 1796376209029,
-    "geminiLastSuccessAt": 1796376209029
+    "geminiLastCallAt": 1796384534499,
+    "geminiLastSuccessAt": 1796384534499,
+    "nvidiaCallsAttempted": 10,
+    "nvidiaCallsSucceeded": 6,
+    "nvidiaTokensUsed": 21353,
+    "nvidiaLastLatencyMs": 2275,
+    "nvidiaLastHttpStatus": 200,
+    "nvidiaLastError": null,
+    "nvidiaLastCallAt": 1796385063103,
+    "nvidiaLastSuccessAt": 1796385063103,
+    "nvidiaTotal": 1,
+    "nvidiaWins": 1
   },
   "30S": {
     "mode": "30S",

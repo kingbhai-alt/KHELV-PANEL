@@ -1195,7 +1195,7 @@ export const JujutsuTerminal: React.FC<JujutsuTerminalProps> = ({
                     <div className="text-[#111318] font-black truncate">
                       {serverAiStatus?.activeBrainModel ||
                         (serverAiStatus?.nvidiaConfigured
-                          ? serverAiStatus.nvidiaModel || 'meta/llama-3.3-70b-instruct'
+                          ? serverAiStatus.nvidiaModel || 'nvidia/nemotron-3.5-bolt-e4b'
                           : serverAiStatus?.geminiConfigured
                           ? serverAiStatus.geminiModel || 'gemini-4-hydrogen'
                           : '34-algo-quant')}
